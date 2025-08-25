@@ -18,7 +18,7 @@ public:
     using RequestHandler = std::function<void(const Request&, Response&)>;
     using Ptr = std::unique_ptr<Server>;
     
-    static Ptr create(boost::asio::any_io_executor& executor, const std::string& address, unsigned short port);
+    static Ptr create(boost::asio::any_io_executor executor, const std::string& address, unsigned short port);
     
     virtual ~Server() = default;
     

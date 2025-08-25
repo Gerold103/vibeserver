@@ -15,9 +15,9 @@ using tcp = ip::tcp;
 
 class ServerImpl : public Server, public std::enable_shared_from_this<ServerImpl> {
 public:
-    ServerImpl(asio::any_io_executor& executor, const std::string& address, unsigned short port)
-        : executor_(executor),
-          acceptor_(asio::make_strand(executor)),
+    ServerImpl(asio::any_io_executor executor, const std::string& address, unsigned short port)
+        : executor_(std::move(executor)),
+          acceptor_(asio::make_strand(executor_)),
           address_(address),
           port_(port),
           activityTimeout_(std::chrono::seconds(60)),
@@ -248,7 +248,7 @@ private:
     };
 
 private:
-    asio::any_io_executor& executor_;
+    asio::any_io_executor executor_;
     tcp::acceptor acceptor_;
     std::string address_;
     unsigned short port_;
@@ -256,13 +256,13 @@ private:
     RequestHandler requestHandler_;
 };
 
-Server::Ptr Server::create(asio::any_io_executor& executor, const std::string& address, unsigned short port) {
+Server::Ptr Server::create(asio::any_io_executor executor, const std::string& address, unsigned short port) {
     struct MakeSharedEnabler : public ServerImpl {
-        MakeSharedEnabler(asio::any_io_executor& executor, const std::string& address, unsigned short port)
-            : ServerImpl(executor, address, port) {}
+        MakeSharedEnabler(asio::any_io_executor executor, const std::string& address, unsigned short port)
+            : ServerImpl(std::move(executor), address, port) {}
     };
 
-    return std::make_unique<MakeSharedEnabler>(executor, address, port);
+    return std::make_unique<MakeSharedEnabler>(std::move(executor), address, port);
 }
 
 }  // namespace vibeserver

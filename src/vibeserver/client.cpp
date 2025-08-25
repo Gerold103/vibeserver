@@ -15,9 +15,9 @@ using tcp = ip::tcp;
 
 class ClientImpl : public Client, public std::enable_shared_from_this<ClientImpl> {
 public:
-    ClientImpl(asio::any_io_executor& executor, const std::string& host, const std::string& port)
-        : executor_(executor),
-          resolver_(executor),
+    ClientImpl(asio::any_io_executor executor, const std::string& host, const std::string& port)
+        : executor_(std::move(executor)),
+          resolver_(executor_),
           host_(host),
           port_(port),
           connectTimeout_(std::chrono::seconds(30)),
@@ -27,7 +27,7 @@ public:
 
     // Define the Connection struct
     struct Connection : public std::enable_shared_from_this<Connection> {
-        explicit Connection(asio::any_io_executor& executor)
+        explicit Connection(const asio::any_io_executor& executor)
             : stream(executor)
         {
         }
@@ -149,7 +149,7 @@ private:
     }
 
 private:
-    asio::any_io_executor& executor_;
+    asio::any_io_executor executor_;
     tcp::resolver resolver_;
     std::string host_;
     std::string port_;
@@ -157,13 +157,13 @@ private:
     std::chrono::milliseconds activityTimeout_;
 };
 
-Client::Ptr Client::create(asio::any_io_executor& executor, const std::string& host, const std::string& port) {
+Client::Ptr Client::create(asio::any_io_executor executor, const std::string& host, const std::string& port) {
     struct MakeSharedEnabler : public ClientImpl {
-        MakeSharedEnabler(asio::any_io_executor& executor, const std::string& host, const std::string& port)
-            : ClientImpl(executor, host, port) {}
+        MakeSharedEnabler(asio::any_io_executor executor, const std::string& host, const std::string& port)
+            : ClientImpl(std::move(executor), host, port) {}
     };
 
-    return std::make_unique<MakeSharedEnabler>(executor, host, port);
+    return std::make_unique<MakeSharedEnabler>(std::move(executor), host, port);
 }
 
 }  // namespace vibeserver

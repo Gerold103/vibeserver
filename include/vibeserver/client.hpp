@@ -18,7 +18,7 @@ public:
     using RequestCallback = std::function<void(const Response&, const std::error_code&)>;
     using Ptr = std::unique_ptr<Client>;
 
-    static Ptr create(boost::asio::any_io_executor& executor, const std::string& host, const std::string& port);
+    static Ptr create(boost::asio::any_io_executor executor, const std::string& host, const std::string& port);
     
     virtual ~Client() = default;
 

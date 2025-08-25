@@ -23,3 +23,5 @@ Then the build was failing. The dependencies just were not visible for include c
 Then the server compilation was failing due to one method in boost being made up. The bot fixed it when I copy-pasted the build error.
 
 Then the client compilation was failing, because a structure was defined later than used. The bot moved it + added a forward-declaration before it, which was not needed. All after I told it so.
+
+The next problem was the asio executor being passed as value or reference inconsistently and it wouldn't compile. Was fixed in a couple of iterations.

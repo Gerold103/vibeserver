@@ -10,7 +10,7 @@ int main() {
     try {
         // Create an io_context and executor
         boost::asio::io_context ioc;
-        auto& executor = ioc.get_executor();
+        auto executor = ioc.get_executor();
 
         // Create a server
         auto server = vibeserver::Server::create(executor, "0.0.0.0", 8080);
