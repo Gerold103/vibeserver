@@ -154,7 +154,7 @@ private:
             // Convert beast::http::request to our Request
             Request request;
             request.setMethod(static_cast<HttpMethod>(static_cast<int>(req_.method())));
-            request.setTarget(req_.target().to_string());
+            request.setTarget(std::string(req_.target()));
             
             // Copy headers
             for (const auto& field : req_) {

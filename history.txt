@@ -1,0 +1,23 @@
+I have created a large mega-prompt where I explained what we are trying to do with as many details as I could.
+
+Then the bot built the folder and files with some initial API, folder structure, and so on.
+
+Then I tried to run cmake and got
+
+	-- SHA256 hash of
+	    /home/vshpilevoy/Work/Repos/vibeserver_build/_deps/boost-subbuild/boost-populate-prefix/src/boost-1.82.0.tar.gz
+	  does not match expected value
+	    expected: '66a469b6e608a35ef72382577dda4877567ea860fc87a72577b764f37cd0b382'
+	      actual: 'b62bd839ea6c28265af9a1f68393eda37fab3611425d3b28882d8e424535ec9d'
+
+The problem was that the bot added a hash checking to the boost package, but the hash is made-up. So it didn't match and cmake entered a loop of redownloading.
+
+I asked the bot to use 1.89.0 boost and gave it a correct hash (it was trying to make it up again).
+
+Then I got problems because the bot was trying to create the boost targets even though, at least in 1.89, those targets already are added automatically.
+
+In the end I had to fix the cmake myself so it worked.
+
+Then the build was failing. The dependencies just were not visible for include commands. The bot has failed several attempts to fix that, tried to introduce the already fixed problems back, so I had to fix it myself in the end.
+
+
