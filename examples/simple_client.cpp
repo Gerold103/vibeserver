@@ -60,9 +60,7 @@ int main() {
             std::cout << "Body: " << res.body() << std::endl;
             
             // Stop the io_context after the last request completes
-            boost::asio::post(boost::asio::get_associated_executor(res), []() {
-                exit(0);  // Not elegant but ensures we exit after requests complete
-            });
+            ioc.stop();  // More elegant way to stop the io_context
         });
         
         // Run the io_context to perform async operations
