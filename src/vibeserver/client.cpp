@@ -25,6 +25,18 @@ public:
     {
     }
 
+    // Define the Connection struct
+    struct Connection : public std::enable_shared_from_this<Connection> {
+        explicit Connection(asio::any_io_executor& executor)
+            : stream(executor)
+        {
+        }
+
+        beast::tcp_stream stream;
+        beast::flat_buffer buffer;
+        http::response_parser<http::string_body> parser;
+    };
+
     void sendRequest(const Request& request, RequestCallback callback) override {
         auto sharedThis = shared_from_this();
         
@@ -108,8 +120,7 @@ private:
         // Set the timeout for the operation
         beast::get_lowest_layer(connection->stream).expires_after(activityTimeout_);
 
-        // Receive the HTTP response
-        connection->parser.reset();
+        // Receive the HTTP response - no need to reset parser, it's used only once per request
         http::async_read(connection->stream, connection->buffer, connection->parser,
             [connection, callback](beast::error_code ec, std::size_t bytes_transferred) {
                 boost::ignore_unused(bytes_transferred);
@@ -136,17 +147,6 @@ private:
                 callback(response, ec);
             });
     }
-
-    struct Connection : public std::enable_shared_from_this<Connection> {
-        explicit Connection(asio::any_io_executor& executor)
-            : stream(executor)
-        {
-        }
-
-        beast::tcp_stream stream;
-        beast::flat_buffer buffer;
-        http::response_parser<http::string_body> parser;
-    };
 
 private:
     asio::any_io_executor& executor_;

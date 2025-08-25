@@ -20,4 +20,6 @@ In the end I had to fix the cmake myself so it worked.
 
 Then the build was failing. The dependencies just were not visible for include commands. The bot has failed several attempts to fix that, tried to introduce the already fixed problems back, so I had to fix it myself in the end.
 
+Then the server compilation was failing due to one method in boost being made up. The bot fixed it when I copy-pasted the build error.
 
+Then the client compilation was failing, because a structure was defined later than used. The bot moved it + added a forward-declaration before it, which was not needed. All after I told it so.
