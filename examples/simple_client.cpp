@@ -48,7 +48,7 @@ int main() {
         postRequest.setBody("Hello, VibeServer!");
         
         // Send the POST request asynchronously
-        client->sendRequest(postRequest, [](const vibeserver::Response& res, const std::error_code& ec) {
+        client->sendRequest(postRequest, [&ioc](const vibeserver::Response& res, const std::error_code& ec) {
             if (ec) {
                 std::cerr << "Error: " << ec.message() << std::endl;
                 return;
