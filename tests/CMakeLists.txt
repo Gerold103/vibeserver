@@ -12,11 +12,7 @@ target_link_libraries(vibeserver_tests
     vibeserver
     gtest_main
     gmock_main
-)
-
-target_include_directories(vibeserver_tests
-  PRIVATE
-    ${Boost_INCLUDE_DIRS}
+    Boost::headers
 )
 
 gtest_discover_tests(vibeserver_tests)

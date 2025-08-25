@@ -21,9 +21,3 @@ FetchContent_Declare(
 # Fetch dependencies
 set(FETCHCONTENT_QUIET OFF)
 FetchContent_MakeAvailable(Boost googletest)
-
-# Get Boost source directory
-FetchContent_GetProperties(Boost SOURCE_DIR BOOST_SOURCE_DIR)
-
-# Set Boost include directories
-set(Boost_INCLUDE_DIRS ${BOOST_SOURCE_DIR})

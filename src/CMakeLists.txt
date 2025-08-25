@@ -12,7 +12,12 @@ target_include_directories(vibeserver
     $<INSTALL_INTERFACE:include>
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${Boost_INCLUDE_DIRS}
+)
+
+target_link_libraries(vibeserver
+    Boost::headers
+    Boost::asio
+    Boost::beast
 )
 
 # Create interface library for header-only components
@@ -21,7 +26,11 @@ target_include_directories(vibeserver_headers
   INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
     $<INSTALL_INTERFACE:include>
-    ${Boost_INCLUDE_DIRS}
+)
+
+target_link_libraries(vibeserver_headers
+  INTERFACE
+    Boost::headers
 )
 
 # Installation rules
