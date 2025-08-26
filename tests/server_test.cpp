@@ -56,74 +56,168 @@ TEST(ServerTest, SetTimeouts)
 // Test server and client communication
 TEST(ServerTest, ServerClientCommunication)
 {
+	std::cout << "DEBUG: Starting ServerClientCommunication test" << std::endl;
+
 	// Create a separate IO context for this test
 	boost::asio::io_context ioc;
+	std::cout << "DEBUG: IO context created" << std::endl;
 
 	// Create a server instance with port 0 for auto-selection
-	Server server(ioc.get_executor(), "127.0.0.1", 0);
+	try
+	{
+		std::cout << "DEBUG: Creating server" << std::endl;
+		Server server(ioc.get_executor(), "127.0.0.1", 0);
+		std::cout << "DEBUG: Server created" << std::endl;
 
-	// Set up a simple echo handler
-	std::string receivedBody;
-	HttpMethod receivedMethod = HttpMethod::GET;
-	std::string receivedTarget;
+		// Set up a simple echo handler
+		std::string receivedBody;
+		HttpMethod receivedMethod = HttpMethod::GET;
+		std::string receivedTarget;
 
-	server.setRequestHandler([&](const Request& req, Response& res) {
-		receivedMethod = req.method();
-		receivedTarget = req.target();
-		receivedBody = req.body();
+		std::cout << "DEBUG: Setting request handler" << std::endl;
+		server.setRequestHandler([&](const Request& req, Response& res) {
+			std::cout << "DEBUG: Handler called with method " << static_cast<int>(req.method()) << " and target "
+			          << req.target() << std::endl;
+			receivedMethod = req.method();
+			receivedTarget = req.target();
+			receivedBody = req.body();
 
-		res.setStatusCode(StatusCode::OK);
-		res.setBody("Echo: " + req.body());
-	});
+			res.setStatusCode(StatusCode::OK);
+			res.setBody("Echo: " + req.body());
+			std::cout << "DEBUG: Handler completed" << std::endl;
+		});
 
-	// Start the server
-	server.start();
+		// Start the server
+		std::cout << "DEBUG: Starting server" << std::endl;
+		server.start();
+		std::cout << "DEBUG: Server started" << std::endl;
 
-	// Run I/O context in a separate thread to avoid blocking
-	std::thread runner([&ioc]() { ioc.run(); });
+		// Make sure there's work for the IO context to prevent it from exiting immediately
+		std::cout << "DEBUG: Creating work guard for IO context" << std::endl;
+		auto work = boost::asio::make_work_guard(ioc);
+		std::cout << "DEBUG: Work guard created" << std::endl;
 
-	// Get the actual port that was assigned
-	uint16_t serverPort = server.port();
-	ASSERT_GT(serverPort, 0) << "Server port should be greater than 0";
+		// Run I/O context in a separate thread to avoid blocking
+		std::cout << "DEBUG: Creating IO context thread" << std::endl;
+		std::thread runner([&ioc]() {
+			std::cout << "DEBUG: IO context thread started" << std::endl;
+			try
+			{
+				std::cout << "DEBUG: Before ioc.run()" << std::endl;
+				ioc.run();
+				std::cout << "DEBUG: IO context run completed normally" << std::endl;
+			}
+			catch (const std::exception& e)
+			{
+				std::cout << "DEBUG: Exception in IO context thread: " << e.what() << std::endl;
+			}
+			catch (...)
+			{
+				std::cout << "DEBUG: Unknown exception in IO context thread" << std::endl;
+			}
+			std::cout << "DEBUG: IO context thread finishing" << std::endl;
+		});
 
-	// Create a client that connects to our server
-	Client client(ioc.get_executor(), "127.0.0.1", std::to_string(serverPort));
+		// Allow some time for the thread to start properly
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		std::cout << "DEBUG: IO context thread should be running now" << std::endl;
 
-	// Create a request to send
-	Request request(HttpMethod::POST, "/test/endpoint");
-	request.setBody("Hello, Server!");
+		// Get the actual port that was assigned
+		uint16_t serverPort = server.port();
+		std::cout << "DEBUG: Server port is " << serverPort << std::endl;
+		ASSERT_GT(serverPort, 0) << "Server port should be greater than 0";
 
-	// Flag to track if callback was called
-	std::atomic<bool> callbackCalled = false;
+		// Create a client that connects to our server
+		std::cout << "DEBUG: Creating client" << std::endl;
+		Client client(ioc.get_executor(), "127.0.0.1", std::to_string(serverPort));
+		std::cout << "DEBUG: Client created" << std::endl;
 
-	// Send the request and handle the response
-	client.sendRequest(request, [&callbackCalled](const Response& response, std::error_code ec) {
-		ASSERT_FALSE(ec) << "Request should succeed without error: " << ec.message();
-		EXPECT_EQ(StatusCode::OK, response.statusCode());
-		EXPECT_EQ("Echo: Hello, Server!", response.body());
-		callbackCalled = true;
-	});
+		// Create a request to send
+		std::cout << "DEBUG: Creating request" << std::endl;
+		Request request(HttpMethod::POST, "/test/endpoint");
+		request.setBody("Hello, Server!");
+		std::cout << "DEBUG: Request created" << std::endl;
 
-	// Wait for the callback to be called (with timeout)
-	auto start = std::chrono::steady_clock::now();
-	while (!callbackCalled && 
-	       std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
-		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		// Flag to track if callback was called
+		std::atomic<bool> callbackCalled = false;
+
+		// Create a more explicit callback that only captures what it needs
+		// and avoids potential dangling references
+		auto callback = [callback_ptr = &callbackCalled](const Response& response, std::error_code ec) {
+			std::cout << "DEBUG: Response callback started" << std::endl;
+			if (ec)
+			{
+				std::cout << "DEBUG: Error in callback: " << ec.message() << std::endl;
+			}
+			else
+			{
+				std::cout << "DEBUG: Response status: " << static_cast<int>(response.statusCode()) << std::endl;
+				std::cout << "DEBUG: Response body: " << response.body() << std::endl;
+			}
+
+			ASSERT_FALSE(ec) << "Request should succeed without error: " << ec.message();
+			EXPECT_EQ(StatusCode::OK, response.statusCode());
+			EXPECT_EQ("Echo: Hello, Server!", response.body());
+			*callback_ptr = true;
+			std::cout << "DEBUG: Response callback completed" << std::endl;
+		};
+
+		// Send the request with our callback
+		std::cout << "DEBUG: About to call client.sendRequest" << std::endl;
+		try
+		{
+			client.sendRequest(request, callback);
+			std::cout << "DEBUG: client.sendRequest returned" << std::endl;
+		}
+		catch (const std::exception& e)
+		{
+			std::cout << "DEBUG: Exception in client.sendRequest: " << e.what() << std::endl;
+			FAIL() << "Exception in client.sendRequest: " << e.what();
+		}
+		std::cout << "DEBUG: Request sent" << std::endl;
+
+		// Wait for the callback to be called (with timeout)
+		std::cout << "DEBUG: Waiting for callback" << std::endl;
+		auto start = std::chrono::steady_clock::now();
+		while (!callbackCalled && std::chrono::steady_clock::now() - start < std::chrono::seconds(2))
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		std::cout << "DEBUG: Done waiting, callbackCalled=" << callbackCalled << std::endl;
+
+		// Verify the request was processed
+		EXPECT_TRUE(callbackCalled) << "Response callback was not called";
+		std::cout << "DEBUG: Verifying received data" << std::endl;
+		EXPECT_EQ(HttpMethod::POST, receivedMethod);
+		EXPECT_EQ("/test/endpoint", receivedTarget);
+		EXPECT_EQ("Hello, Server!", receivedBody);
+		std::cout << "DEBUG: Verification complete" << std::endl;
+
+		// Clean up
+		std::cout << "DEBUG: Stopping server" << std::endl;
+		server.stop();
+		std::cout << "DEBUG: Stopping IO context" << std::endl;
+		ioc.stop();
+
+		std::cout << "DEBUG: Joining IO context thread" << std::endl;
+		if (runner.joinable())
+		{
+			runner.join();
+		}
+		std::cout << "DEBUG: IO context thread joined" << std::endl;
+	}
+	catch (const std::exception& e)
+	{
+		std::cout << "DEBUG: Exception in test: " << e.what() << std::endl;
+		FAIL() << "Exception: " << e.what();
+	}
+	catch (...)
+	{
+		std::cout << "DEBUG: Unknown exception in test" << std::endl;
+		FAIL() << "Unknown exception";
 	}
 
-	// Verify the request was processed
-	EXPECT_TRUE(callbackCalled) << "Response callback was not called";
-	EXPECT_EQ(HttpMethod::POST, receivedMethod);
-	EXPECT_EQ("/test/endpoint", receivedTarget);
-	EXPECT_EQ("Hello, Server!", receivedBody);
-
-	// Clean up
-	server.stop();
-	ioc.stop();
-	
-	if (runner.joinable()) {
-		runner.join();
-	}
+	std::cout << "DEBUG: Test completed" << std::endl;
 }
 
 // Test server with a custom status code response
@@ -189,16 +283,17 @@ TEST(ServerTest, ServerCustomResponse)
 		std::atomic<bool> callbackCalled = false;
 
 		// Send the request
-		client.sendRequest(request, [&callbackCalled, expectedStatus, path](const Response& response, std::error_code ec) {
-			ASSERT_FALSE(ec) << "Request to " << path << " failed: " << ec.message();
-			EXPECT_EQ(expectedStatus, response.statusCode()) << "For path: " << path;
-			callbackCalled = true;
-		});
+		client.sendRequest(request,
+		                   [&callbackCalled, expectedStatus, path](const Response& response, std::error_code ec) {
+			                   ASSERT_FALSE(ec) << "Request to " << path << " failed: " << ec.message();
+			                   EXPECT_EQ(expectedStatus, response.statusCode()) << "For path: " << path;
+			                   callbackCalled = true;
+		                   });
 
 		// Wait for the callback to be called (with timeout)
 		auto start = std::chrono::steady_clock::now();
-		while (!callbackCalled && 
-			std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
+		while (!callbackCalled && std::chrono::steady_clock::now() - start < std::chrono::seconds(2))
+		{
 			std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		}
 
@@ -209,8 +304,9 @@ TEST(ServerTest, ServerCustomResponse)
 	// Clean up
 	server.stop();
 	ioc.stop();
-	
-	if (runner.joinable()) {
+
+	if (runner.joinable())
+	{
 		runner.join();
 	}
 }
