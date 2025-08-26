@@ -143,27 +143,19 @@ unsigned short ServerInstance::port() const
 
 void ServerInstance::doAccept()
 {
-	std::cout << "DEBUG: Server: doAccept called" << std::endl;
-	acceptor_.async_accept(asio::make_strand(executor_), [this](beast::error_code ec, tcp::socket socket) {
-		std::cout << "DEBUG: Server: Accept callback triggered" << std::endl;
-		onAccept(ec, std::move(socket));
-	});
-	std::cout << "DEBUG: Server: async_accept initiated" << std::endl;
+	acceptor_.async_accept(asio::make_strand(executor_),
+	                       [this](beast::error_code ec, tcp::socket socket) { onAccept(ec, std::move(socket)); });
 }
 
 void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
 {
-	std::cout << "DEBUG: Server: onAccept called" << std::endl;
 	if (ec)
 	{
-		std::cout << "DEBUG: Server: Accept failed: " << ec.message() << std::endl;
 		logging::Logger::debug("Accept failed: " + ec.message());
 	}
 	else
 	{
-		std::cout << "DEBUG: Server: Creating session and starting it" << std::endl;
 		std::make_shared<Session>(std::move(socket), requestHandler_, activityTimeout_)->start();
-		std::cout << "DEBUG: Server: Session started" << std::endl;
 	}
 	if (acceptor_.is_open())
 	{
@@ -182,60 +174,48 @@ ServerInstance::Session::Session(tcp::socket&& socket,
 
 void ServerInstance::Session::start()
 {
-	std::cout << "DEBUG: Server: Session::start called" << std::endl;
 	doRead();
 }
 
 void ServerInstance::Session::doRead()
 {
-	std::cout << "DEBUG: Server: Session::doRead called" << std::endl;
 	stream_.expires_after(timeout_);
-	std::cout << "DEBUG: Server: Session timeout set" << std::endl;
-	std::cout << "DEBUG: Server: Initiating async_read" << std::endl;
-	http::async_read(stream_, buffer_, req_, beast::bind_front_handler(&Session::onRead, shared_from_this()));
-	std::cout << "DEBUG: Server: async_read initiated" << std::endl;
+	http::async_read(
+	    stream_, buffer_, req_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
+		    self->onRead(ec, bytes_transferred);
+	    });
 }
 
 void ServerInstance::Session::onRead(beast::error_code ec, std::size_t bytes_transferred)
 {
-	std::cout << "DEBUG: Server: Session::onRead called" << std::endl;
 	boost::ignore_unused(bytes_transferred);
+
 	if (ec == http::error::end_of_stream)
 	{
-		std::cout << "DEBUG: Server: End of stream, closing connection" << std::endl;
 		return doClose();
 	}
 	if (ec)
 	{
-		std::cout << "DEBUG: Server: Read failed: " << ec.message() << std::endl;
 		logging::Logger::debug("Read failed: " + ec.message());
 		return;
 	}
-	std::cout << "DEBUG: Server: Read successful, calling handleRequest" << std::endl;
 	handleRequest();
 }
 
 void ServerInstance::Session::handleRequest()
 {
-	std::cout << "DEBUG: Server: Session::handleRequest called" << std::endl;
-
 	Request request;
 	request.setMethod(toHttpMethod(req_.method()));
 	request.setTarget(std::string(req_.target()));
-	std::cout << "DEBUG: Server: Created Request with method " << static_cast<int>(request.method()) << " and target "
-	          << request.target() << std::endl;
 
 	for (const auto& field : req_)
 	{
 		request.addHeader(field.name_string(), field.value());
 	}
 	request.setBody(req_.body());
-	std::cout << "DEBUG: Server: Request fully populated with headers and body" << std::endl;
 
 	Response response;
-	std::cout << "DEBUG: Server: Calling user-provided request handler" << std::endl;
 	handler_(request, response);
-	std::cout << "DEBUG: Server: Handler executed, status: " << static_cast<int>(response.statusCode()) << std::endl;
 
 	http::response<http::string_body> res{static_cast<http::status>(response.statusCode()), req_.version()};
 	res.set(http::field::server, BOOST_BEAST_VERSION_STRING);
@@ -244,41 +224,33 @@ void ServerInstance::Session::handleRequest()
 		res.set(header.first, header.second);
 	}
 	res.body() = response.body();
-	std::cout << "DEBUG: Server: Response body set: " << response.body() << std::endl;
 
 	res.keep_alive(req_.keep_alive());
 	if (!res.has_content_length() && !response.body().empty())
 	{
 		res.content_length(response.body().size());
 	}
-	std::cout << "DEBUG: Server: Response prepared, calling doWrite" << std::endl;
 	doWrite(std::move(res));
 }
 
 void ServerInstance::Session::doWrite(http::response<http::string_body>&& res)
 {
-	std::cout << "DEBUG: Server: Session::doWrite called" << std::endl;
 	stream_.expires_after(timeout_);
 	auto sp = std::make_shared<http::response<http::string_body>>(std::move(res));
-	std::cout << "DEBUG: Server: Initiating async_write" << std::endl;
 	http::async_write(stream_, *sp, beast::bind_front_handler(&Session::onWrite, shared_from_this(), sp));
-	std::cout << "DEBUG: Server: async_write initiated" << std::endl;
 }
 
 void ServerInstance::Session::onWrite(std::shared_ptr<http::response<http::string_body>> res,
                                       beast::error_code ec,
                                       std::size_t bytes_transferred)
 {
-	std::cout << "DEBUG: Server: Session::onWrite called" << std::endl;
 	boost::ignore_unused(res);
 	boost::ignore_unused(bytes_transferred);
 	if (ec)
 	{
-		std::cout << "DEBUG: Server: Write failed: " << ec.message() << std::endl;
 		logging::Logger::debug("Write failed: " + ec.message());
 		return;
 	}
-	std::cout << "DEBUG: Server: Write successful" << std::endl;
 	if (!res->keep_alive())
 	{
 		return doClose();
