@@ -52,6 +52,7 @@ struct ClientInstance::Connection : public std::enable_shared_from_this<ClientIn
 	beast::tcp_stream stream;
 	beast::flat_buffer buffer;
 	http::response_parser<http::string_body> parser;
+	http::request<http::string_body> req; // Store the request object in the connection
 };
 
 // --- ClientInstance Implementation ---
@@ -131,29 +132,30 @@ void ClientInstance::onConnect(std::shared_ptr<Connection> connection, const Req
 	beast::get_lowest_layer(connection->stream).expires_after(activityTimeout_);
 	std::cout << "DEBUG: Client: Activity timeout set" << std::endl;
 
-	http::request<http::string_body> req{toBeastVerb(request.method()), request.target(), 11};
+	// Initialize request in the connection object so it stays alive during async operations
+	connection->req = http::request<http::string_body>{toBeastVerb(request.method()), request.target(), 11};
 	std::cout << "DEBUG: Client: HTTP request object created" << std::endl;
 
-	req.set(http::field::host, host_);
-	req.set(http::field::user_agent, BOOST_BEAST_VERSION_STRING);
+	connection->req.set(http::field::host, host_);
+	connection->req.set(http::field::user_agent, BOOST_BEAST_VERSION_STRING);
 	std::cout << "DEBUG: Client: Basic headers set" << std::endl;
 
 	for (const auto& header : request.headers())
 	{
-		req.set(header.first, header.second);
+		connection->req.set(header.first, header.second);
 	}
 	std::cout << "DEBUG: Client: Custom headers set" << std::endl;
 
 	if (!request.body().empty())
 	{
-		req.body() = request.body();
-		req.prepare_payload();
+		connection->req.body() = request.body();
+		connection->req.prepare_payload();
 		std::cout << "DEBUG: Client: Request body set: " << request.body() << std::endl;
 	}
 
 	std::cout << "DEBUG: Client: Initiating async_write" << std::endl;
 	http::async_write(
-	    connection->stream, req, [this, connection, callback](beast::error_code ec, std::size_t bytes_transferred) {
+	    connection->stream, connection->req, [this, connection, callback](beast::error_code ec, std::size_t bytes_transferred) {
 		    std::cout << "DEBUG: Client: Write callback triggered" << std::endl;
 		    boost::ignore_unused(bytes_transferred);
 		    if (ec)
