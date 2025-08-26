@@ -10,7 +10,7 @@ TEST(RequestTest, DefaultConstructor)
 {
 	Request request;
 	EXPECT_EQ(HttpMethod::GET, request.method());  // Default method is typically GET
-	EXPECT_TRUE(request.target().empty());
+	EXPECT_EQ("/", request.target());  // Default target is "/"
 	EXPECT_TRUE(request.body().empty());
 	EXPECT_TRUE(request.headers().empty());
 }

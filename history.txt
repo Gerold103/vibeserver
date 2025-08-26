@@ -27,3 +27,5 @@ Then the client compilation was failing, because a structure was defined later t
 The next problem was the asio executor being passed as value or reference inconsistently and it wouldn't compile. Was fixed in a couple of iterations.
 
 Then the tests were failing. One of the problems was incorrect usage of shared_from_this and how did the bot decide to encapsulate the client and server code in the cpp files. I had to give a new big prompt to rework all that and then guide it for a while through all the mistakes and typos. The code formatting was pretty much random, I had to correct that separately using clang-format.
+
+Finally the tests pass. But they don't cover much. For example, there is not a single test which would run the server, connect the client to it, and send request + receive response.
