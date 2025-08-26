@@ -10,70 +10,186 @@ namespace
 
 using namespace vibe;
 
-class ServerTest : public ::testing::Test
-{
- protected:
-	void SetUp() override
-	{
-		// Set up server on localhost with a random port
-		server_ = std::make_unique<Server>(ioc_.get_executor(), "127.0.0.1", 0);
-
-		// Simple echo handler
-		server_->setRequestHandler([this](const Request& req, Response& res) {
-			lastRequestMethod_ = req.method();
-			lastRequestTarget_ = req.target();
-			lastRequestBody_ = req.body();
-
-			res.setStatusCode(StatusCode::OK);
-			res.setBody("Echo: " + req.body());
-		});
-
-		// Start server
-		server_->start();
-
-		// Run I/O context in a separate thread
-		runner_ = std::thread([this]() { ioc_.run(); });
-	}
-
-	void TearDown() override
-	{
-		// Stop the server
-		server_->stop();
-
-		// Stop the I/O context
-		ioc_.stop();
-
-		// Wait for the runner thread to complete
-		if (runner_.joinable())
-		{
-			runner_.join();
-		}
-	}
-
- protected:
-	boost::asio::io_context ioc_;
-	std::unique_ptr<Server> server_;
-	std::thread runner_;
-
-	// Track last request details for verification
-	HttpMethod lastRequestMethod_ = HttpMethod::GET;
-	std::string lastRequestTarget_;
-	std::string lastRequestBody_;
-};
-
 // Basic server creation and start/stop test
-TEST_F(ServerTest, CreateAndDestroy)
+TEST(ServerTest, CreateAndDestroy)
 {
-	// Server is already created and started in SetUp
-	// It will be stopped and destroyed in TearDown
+	// Create I/O context
+	boost::asio::io_context ioc;
+
+	// Set up server on localhost with a random port
+	Server server(ioc.get_executor(), "127.0.0.1", 0);
+
+	// Start server
+	server.start();
+
+	// Run I/O context in a separate thread
+	std::thread runner([&ioc]() { ioc.run(); });
+
+	// Stop the server
+	server.stop();
+
+	// Stop the I/O context
+	ioc.stop();
+
+	// Wait for the runner thread to complete
+	if (runner.joinable())
+	{
+		runner.join();
+	}
+
 	SUCCEED();
 }
 
 // Test setting timeouts
-TEST_F(ServerTest, SetTimeouts)
+TEST(ServerTest, SetTimeouts)
 {
-	server_->setActivityTimeout(std::chrono::milliseconds(500));
+	// Create I/O context
+	boost::asio::io_context ioc;
+
+	// Set up server on localhost with a random port
+	Server server(ioc.get_executor(), "127.0.0.1", 0);
+
+	server.setActivityTimeout(std::chrono::milliseconds(500));
 	SUCCEED();
+}
+
+// Test server and client communication
+TEST(ServerTest, ServerClientCommunication)
+{
+	// Create a separate IO context for this test
+	boost::asio::io_context ioc;
+
+	// Create a server instance with port 0 for auto-selection
+	Server server(ioc.get_executor(), "127.0.0.1", 0);
+
+	// Set up a simple echo handler
+	std::string receivedBody;
+	HttpMethod receivedMethod = HttpMethod::GET;
+	std::string receivedTarget;
+
+	server.setRequestHandler([&](const Request& req, Response& res) {
+		receivedMethod = req.method();
+		receivedTarget = req.target();
+		receivedBody = req.body();
+
+		res.setStatusCode(StatusCode::OK);
+		res.setBody("Echo: " + req.body());
+	});
+
+	// Start the server
+	server.start();
+
+	// Get the actual port that was assigned
+	uint16_t serverPort = server.port();
+	ASSERT_GT(serverPort, 0) << "Server port should be greater than 0";
+
+	// Create a client that connects to our server
+	Client client(ioc.get_executor(), "127.0.0.1", std::to_string(serverPort));
+
+	// Create a request to send
+	Request request(HttpMethod::POST, "/test/endpoint");
+	request.setBody("Hello, Server!");
+
+	// Flag to track if callback was called
+	std::atomic<bool> callbackCalled = false;
+
+	// Send the request and handle the response
+	client.sendRequest(request, [&](const Response& response, std::error_code ec) {
+		ASSERT_FALSE(ec) << "Request should succeed without error: " << ec.message();
+		EXPECT_EQ(StatusCode::OK, response.statusCode());
+		EXPECT_EQ("Echo: Hello, Server!", response.body());
+		callbackCalled = true;
+	});
+
+	// Run the io_context to process operations
+	ioc.run();
+
+	// Verify the request was processed
+	EXPECT_TRUE(callbackCalled) << "Response callback was not called";
+	EXPECT_EQ(HttpMethod::POST, receivedMethod);
+	EXPECT_EQ("/test/endpoint", receivedTarget);
+	EXPECT_EQ("Hello, Server!", receivedBody);
+
+	// Clean up
+	server.stop();
+}
+
+// Test server with a custom status code response
+TEST(ServerTest, ServerCustomResponse)
+{
+	// Create I/O context
+	boost::asio::io_context ioc;
+
+	// Create a server instance with port 0 for auto-selection
+	Server server(ioc.get_executor(), "127.0.0.1", 0);
+
+	// Set up a handler that returns different status codes based on path
+	server.setRequestHandler([](const Request& req, Response& res) {
+		if (req.target() == "/success")
+		{
+			res.setStatusCode(StatusCode::OK);
+			res.setBody("Success");
+		}
+		else if (req.target() == "/notfound")
+		{
+			res.setStatusCode(StatusCode::NotFound);
+			res.setBody("Resource not found");
+		}
+		else if (req.target() == "/error")
+		{
+			res.setStatusCode(StatusCode::InternalServerError);
+			res.setBody("Server error");
+		}
+		else
+		{
+			res.setStatusCode(StatusCode::BadRequest);
+			res.setBody("Bad request");
+		}
+	});
+
+	// Start the server
+	server.start();
+
+	// Get the actual port that was assigned
+	uint16_t serverPort = server.port();
+
+	// Create a client
+	Client client(ioc.get_executor(), "127.0.0.1", std::to_string(serverPort));
+
+	// Test different paths and expected responses
+	std::vector<std::pair<std::string, StatusCode>> testCases = {{"/success", StatusCode::OK},
+	                                                             {"/notfound", StatusCode::NotFound},
+	                                                             {"/error", StatusCode::InternalServerError},
+	                                                             {"/unknown", StatusCode::BadRequest}};
+
+	for (const auto& testCase : testCases)
+	{
+		const auto& path = testCase.first;
+		const auto expectedStatus = testCase.second;
+
+		// Create a request for this path
+		Request request(HttpMethod::GET, path);
+
+		// Flag to track if callback was called
+		std::atomic<bool> callbackCalled = false;
+
+		// Send the request
+		client.sendRequest(request, [&](const Response& response, std::error_code ec) {
+			ASSERT_FALSE(ec) << "Request to " << path << " failed: " << ec.message();
+			EXPECT_EQ(expectedStatus, response.statusCode()) << "For path: " << path;
+			callbackCalled = true;
+		});
+
+		// Run the io_context to process operations
+		ioc.run_for(std::chrono::seconds(1));
+		ioc.restart();
+
+		// Verify callback was called
+		EXPECT_TRUE(callbackCalled) << "Response callback was not called for path: " << path;
+	}
+
+	// Clean up
+	server.stop();
 }
 
 }  // namespace
