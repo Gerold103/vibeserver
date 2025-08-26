@@ -5,7 +5,7 @@
 
 int main() {
     // Set up logging
-    vibeserver::logging::Logger::setLogLevel(vibeserver::logging::LogLevel::Debug);
+    vibe::logging::Logger::setLogLevel(vibe::logging::LogLevel::Debug);
     
     try {
         // Create an io_context and executor
@@ -13,25 +13,25 @@ int main() {
         auto executor = ioc.get_executor();
 
         // Create a client
-        auto client = vibeserver::Client::create(executor, "localhost", "8080");
+    vibe::Client client(executor, "localhost", "8080");
         
         // Set timeouts
-        client->setConnectTimeout(std::chrono::seconds(5));
-        client->setActivityTimeout(std::chrono::seconds(10));
+    client.setConnectTimeout(std::chrono::seconds(5));
+    client.setActivityTimeout(std::chrono::seconds(10));
         
         // Create a GET request
-        vibeserver::Request request(vibeserver::HttpMethod::GET, "/");
-        request.addHeader("User-Agent", "VibeServer Client Example");
+    vibe::Request request(vibe::HttpMethod::GET, "/");
+    request.addHeader("User-Agent", "VibeServer Client Example");
         
         // Send the request asynchronously
-        client->sendRequest(request, [](const vibeserver::Response& res, const std::error_code& ec) {
+    client.sendRequest(request, [](const vibe::Response& res, const std::error_code& ec) {
             if (ec) {
                 std::cerr << "Error: " << ec.message() << std::endl;
                 return;
             }
             
             std::cout << "Response status: " << static_cast<int>(res.statusCode()) << " " 
-                      << vibeserver::reasonPhrase(res.statusCode()) << std::endl;
+                      << vibe::reasonPhrase(res.statusCode()) << std::endl;
             
             std::cout << "Headers:" << std::endl;
             for (const auto& header : res.headers()) {
@@ -42,20 +42,20 @@ int main() {
         });
         
         // Create a POST request
-        vibeserver::Request postRequest(vibeserver::HttpMethod::POST, "/echo");
-        postRequest.addHeader("User-Agent", "VibeServer Client Example");
-        postRequest.addHeader("Content-Type", "text/plain");
-        postRequest.setBody("Hello, VibeServer!");
+    vibe::Request postRequest(vibe::HttpMethod::POST, "/echo");
+    postRequest.addHeader("User-Agent", "VibeServer Client Example");
+    postRequest.addHeader("Content-Type", "text/plain");
+    postRequest.setBody("Hello, VibeServer!");
         
         // Send the POST request asynchronously
-        client->sendRequest(postRequest, [&ioc](const vibeserver::Response& res, const std::error_code& ec) {
+    client.sendRequest(postRequest, [&ioc](const vibe::Response& res, const std::error_code& ec) {
             if (ec) {
                 std::cerr << "Error: " << ec.message() << std::endl;
                 return;
             }
             
             std::cout << "\nPOST Response status: " << static_cast<int>(res.statusCode()) << " " 
-                      << vibeserver::reasonPhrase(res.statusCode()) << std::endl;
+                      << vibe::reasonPhrase(res.statusCode()) << std::endl;
             
             std::cout << "Body: " << res.body() << std::endl;
             

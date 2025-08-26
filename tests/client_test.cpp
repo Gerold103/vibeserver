@@ -4,13 +4,13 @@
 
 namespace {
 
-using namespace vibeserver;
+using namespace vibe;
 
 class ClientTest : public ::testing::Test {
 protected:
     void SetUp() override {
         // Create client
-        client_ = Client::create(ioc_.get_executor(), "example.com", "80");
+    client_ = std::make_unique<Client>(ioc_.get_executor(), "example.com", "80");
     }
     
     void TearDown() override {
@@ -19,7 +19,7 @@ protected:
 
 protected:
     boost::asio::io_context ioc_;
-    Client::Ptr client_;
+    std::unique_ptr<vibe::Client> client_;
 };
 
 // Basic client creation test

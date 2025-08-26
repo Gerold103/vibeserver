@@ -3,7 +3,7 @@
 #include <iostream>
 #include <string>
 
-namespace vibeserver {
+namespace vibe {
 namespace logging {
 
 enum class LogLevel {
@@ -25,4 +25,4 @@ private:
 };
 
 }  // namespace logging
-}  // namespace vibeserver
+}  // namespace vibe

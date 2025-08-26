@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <vibeserver/request.hpp>
@@ -8,28 +9,23 @@
 #include <memory>
 #include <string>
 
-namespace vibeserver {
+namespace vibe {
 
-// Forward declarations
-class ClientImpl;
+class ClientInstance; // Forward declaration
 
 class Client {
 public:
     using RequestCallback = std::function<void(const Response&, const std::error_code&)>;
-    using Ptr = std::unique_ptr<Client>;
 
-    static Ptr create(boost::asio::any_io_executor executor, const std::string& host, const std::string& port);
-    
-    virtual ~Client() = default;
+    Client(boost::asio::any_io_executor executor, const std::string& host, const std::string& port);
+    ~Client();
 
-    // Asynchronously send a request and receive a response
-    virtual void sendRequest(const Request& request, RequestCallback callback) = 0;
-    
-    // Set connection timeout
-    virtual void setConnectTimeout(std::chrono::milliseconds timeout) = 0;
-    
-    // Set activity timeout
-    virtual void setActivityTimeout(std::chrono::milliseconds timeout) = 0;
+    void sendRequest(const Request& request, RequestCallback callback);
+    void setConnectTimeout(std::chrono::milliseconds timeout);
+    void setActivityTimeout(std::chrono::milliseconds timeout);
+
+private:
+    std::unique_ptr<ClientInstance> instance_;
 };
 
-}  // namespace vibeserver
+} // namespace vibe

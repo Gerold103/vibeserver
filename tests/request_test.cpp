@@ -3,7 +3,7 @@
 
 namespace {
 
-using namespace vibeserver;
+using namespace vibe;
 
 TEST(RequestTest, DefaultConstructor) {
     Request request;

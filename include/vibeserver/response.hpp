@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-namespace vibeserver {
+namespace vibe {
 
 enum class StatusCode {
     // 2xx
@@ -73,4 +73,4 @@ private:
 std::string statusCodeToString(StatusCode statusCode);
 std::string reasonPhrase(StatusCode statusCode);
 
-}  // namespace vibeserver
+}  // namespace vibe

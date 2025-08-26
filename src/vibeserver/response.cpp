@@ -1,7 +1,7 @@
 #include <vibeserver/response.hpp>
 #include <unordered_map>
 
-namespace vibeserver {
+namespace vibe {
 
 Response::Response(StatusCode statusCode)
     : statusCode_(statusCode)
@@ -102,4 +102,4 @@ std::string reasonPhrase(StatusCode statusCode)
     return "Unknown";
 }
 
-}  // namespace vibeserver
+}  // namespace vibe

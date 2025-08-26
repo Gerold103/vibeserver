@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <stdexcept>
 
-namespace vibeserver {
+namespace vibe {
 
 Request::Request(HttpMethod method, const std::string& target)
     : method_(method), target_(target)
@@ -103,4 +103,4 @@ HttpMethod stringToMethod(const std::string& method)
     throw std::invalid_argument("Unknown HTTP method: " + method);
 }
 
-}  // namespace vibeserver
+}  // namespace vibe

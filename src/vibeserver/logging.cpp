@@ -1,6 +1,6 @@
 #include <vibeserver/logging.hpp>
 
-namespace vibeserver {
+namespace vibe {
 namespace logging {
 
 LogLevel Logger::logLevel_ = LogLevel::Info;
@@ -30,4 +30,4 @@ void Logger::info(const std::string& message)
 }
 
 }  // namespace logging
-}  // namespace vibeserver
+}  // namespace vibe

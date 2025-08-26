@@ -7,13 +7,13 @@
 
 namespace {
 
-using namespace vibeserver;
+using namespace vibe;
 
 class ServerTest : public ::testing::Test {
 protected:
     void SetUp() override {
         // Set up server on localhost with a random port
-        server_ = Server::create(ioc_.get_executor(), "127.0.0.1", 0);
+    server_ = std::make_unique<Server>(ioc_.get_executor(), "127.0.0.1", 0);
         
         // Simple echo handler
         server_->setRequestHandler([this](const Request& req, Response& res) {
@@ -49,7 +49,7 @@ protected:
 
 protected:
     boost::asio::io_context ioc_;
-    Server::Ptr server_;
+    std::unique_ptr<Server> server_;
     std::thread runner_;
     
     // Track last request details for verification

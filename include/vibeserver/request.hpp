@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace vibeserver {
+namespace vibe {
 
 enum class HttpMethod {
     GET,
@@ -50,4 +50,4 @@ private:
 std::string methodToString(HttpMethod method);
 HttpMethod stringToMethod(const std::string& method);
 
-}  // namespace vibeserver
+}  // namespace vibe

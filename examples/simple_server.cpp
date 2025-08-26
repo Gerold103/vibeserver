@@ -5,7 +5,7 @@
 
 int main() {
     // Set up logging
-    vibeserver::logging::Logger::setLogLevel(vibeserver::logging::LogLevel::Debug);
+    vibe::logging::Logger::setLogLevel(vibe::logging::LogLevel::Debug);
     
     try {
         // Create an io_context and executor
@@ -13,34 +13,34 @@ int main() {
         auto executor = ioc.get_executor();
 
         // Create a server
-        auto server = vibeserver::Server::create(executor, "0.0.0.0", 8080);
+    vibe::Server server(executor, "0.0.0.0", 8080);
         
         // Set request handler
-        server->setRequestHandler([](const vibeserver::Request& req, vibeserver::Response& res) {
+    server.setRequestHandler([](const vibe::Request& req, vibe::Response& res) {
             // Print request info
-            std::cout << "Request: " << vibeserver::methodToString(req.method()) 
+            std::cout << "Request: " << vibe::methodToString(req.method()) 
                       << " " << req.target() << std::endl;
             
             if (req.target() == "/") {
                 // Simple response for root path
-                res.setStatusCode(vibeserver::StatusCode::OK);
+                res.setStatusCode(vibe::StatusCode::OK);
                 res.addHeader("Content-Type", "text/plain");
                 res.setBody("Welcome to vibeserver!");
-            } else if (req.target() == "/echo" && req.method() == vibeserver::HttpMethod::POST) {
+            } else if (req.target() == "/echo" && req.method() == vibe::HttpMethod::POST) {
                 // Echo back the request body
-                res.setStatusCode(vibeserver::StatusCode::OK);
+                res.setStatusCode(vibe::StatusCode::OK);
                 res.addHeader("Content-Type", "text/plain");
                 res.setBody(req.body());
             } else {
                 // Not found
-                res.setStatusCode(vibeserver::StatusCode::NotFound);
+                res.setStatusCode(vibe::StatusCode::NotFound);
                 res.addHeader("Content-Type", "text/plain");
                 res.setBody("404 Not Found");
             }
         });
         
         // Start the server
-        server->start();
+    server.start();
         
         // Create a thread pool to run the io_context
         std::vector<std::thread> threads;
