@@ -79,6 +79,9 @@ TEST(ServerTest, ServerClientCommunication)
 	// Start the server
 	server.start();
 
+	// Run I/O context in a separate thread to avoid blocking
+	std::thread runner([&ioc]() { ioc.run(); });
+
 	// Get the actual port that was assigned
 	uint16_t serverPort = server.port();
 	ASSERT_GT(serverPort, 0) << "Server port should be greater than 0";
@@ -94,15 +97,19 @@ TEST(ServerTest, ServerClientCommunication)
 	std::atomic<bool> callbackCalled = false;
 
 	// Send the request and handle the response
-	client.sendRequest(request, [&](const Response& response, std::error_code ec) {
+	client.sendRequest(request, [&callbackCalled](const Response& response, std::error_code ec) {
 		ASSERT_FALSE(ec) << "Request should succeed without error: " << ec.message();
 		EXPECT_EQ(StatusCode::OK, response.statusCode());
 		EXPECT_EQ("Echo: Hello, Server!", response.body());
 		callbackCalled = true;
 	});
 
-	// Run the io_context to process operations
-	ioc.run();
+	// Wait for the callback to be called (with timeout)
+	auto start = std::chrono::steady_clock::now();
+	while (!callbackCalled && 
+	       std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
 
 	// Verify the request was processed
 	EXPECT_TRUE(callbackCalled) << "Response callback was not called";
@@ -112,6 +119,11 @@ TEST(ServerTest, ServerClientCommunication)
 
 	// Clean up
 	server.stop();
+	ioc.stop();
+	
+	if (runner.joinable()) {
+		runner.join();
+	}
 }
 
 // Test server with a custom status code response
@@ -150,6 +162,9 @@ TEST(ServerTest, ServerCustomResponse)
 	// Start the server
 	server.start();
 
+	// Run I/O context in a separate thread to avoid blocking
+	std::thread runner([&ioc]() { ioc.run(); });
+
 	// Get the actual port that was assigned
 	uint16_t serverPort = server.port();
 
@@ -174,15 +189,18 @@ TEST(ServerTest, ServerCustomResponse)
 		std::atomic<bool> callbackCalled = false;
 
 		// Send the request
-		client.sendRequest(request, [&](const Response& response, std::error_code ec) {
+		client.sendRequest(request, [&callbackCalled, expectedStatus, path](const Response& response, std::error_code ec) {
 			ASSERT_FALSE(ec) << "Request to " << path << " failed: " << ec.message();
 			EXPECT_EQ(expectedStatus, response.statusCode()) << "For path: " << path;
 			callbackCalled = true;
 		});
 
-		// Run the io_context to process operations
-		ioc.run_for(std::chrono::seconds(1));
-		ioc.restart();
+		// Wait for the callback to be called (with timeout)
+		auto start = std::chrono::steady_clock::now();
+		while (!callbackCalled && 
+			std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
 
 		// Verify callback was called
 		EXPECT_TRUE(callbackCalled) << "Response callback was not called for path: " << path;
@@ -190,6 +208,11 @@ TEST(ServerTest, ServerCustomResponse)
 
 	// Clean up
 	server.stop();
+	ioc.stop();
+	
+	if (runner.joinable()) {
+		runner.join();
+	}
 }
 
 }  // namespace
