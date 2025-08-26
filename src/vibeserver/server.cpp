@@ -9,6 +9,7 @@
 #include <boost/beast/http.hpp>
 #include <boost/beast/version.hpp>
 #include <vibeserver/logging.hpp>
+#include <vibeserver/request_beast.hpp>
 #include <vibeserver/server.hpp>
 
 namespace vibe
@@ -219,7 +220,7 @@ void ServerInstance::Session::handleRequest()
 	std::cout << "DEBUG: Server: Session::handleRequest called" << std::endl;
 
 	Request request;
-	request.setMethod(static_cast<HttpMethod>(static_cast<int>(req_.method())));
+	request.setMethod(toHttpMethod(req_.method()));
 	request.setTarget(std::string(req_.target()));
 	std::cout << "DEBUG: Server: Created Request with method " << static_cast<int>(request.method()) << " and target "
 	          << request.target() << std::endl;

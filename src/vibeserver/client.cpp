@@ -11,6 +11,7 @@
 #include <boost/beast/version.hpp>
 #include <vibeserver/client.hpp>
 #include <vibeserver/logging.hpp>
+#include <vibeserver/request_beast.hpp>
 
 namespace vibe
 {
@@ -130,7 +131,7 @@ void ClientInstance::onConnect(std::shared_ptr<Connection> connection, const Req
 	beast::get_lowest_layer(connection->stream).expires_after(activityTimeout_);
 	std::cout << "DEBUG: Client: Activity timeout set" << std::endl;
 
-	http::request<http::string_body> req{static_cast<http::verb>(request.method()), request.target(), 11};
+	http::request<http::string_body> req{toBeastVerb(request.method()), request.target(), 11};
 	std::cout << "DEBUG: Client: HTTP request object created" << std::endl;
 
 	req.set(http::field::host, host_);

@@ -2,6 +2,7 @@ add_library(vibeserver
   vibeserver/server.cpp
   vibeserver/client.cpp
   vibeserver/request.cpp
+  vibeserver/request_beast.cpp
   vibeserver/response.cpp
   vibeserver/logging.cpp
 )
