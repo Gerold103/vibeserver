@@ -14,8 +14,8 @@ int main()
 		boost::asio::io_context ioc;
 		auto executor = ioc.get_executor();
 
-		// Create a server
-		vibe::Server server(executor, "0.0.0.0", 8080);
+		// Create a server with port 0 (OS will assign an available port)
+		vibe::Server server(executor, "0.0.0.0", 0);
 
 		// Set request handler
 		server.setRequestHandler([](const vibe::Request& req, vibe::Response& res) {
@@ -47,6 +47,9 @@ int main()
 
 		// Start the server
 		server.start();
+
+		// Print the actual assigned port
+		std::cout << "Server started with assigned port: " << server.port() << std::endl;
 
 		// Create a thread pool to run the io_context
 		std::vector<std::thread> threads;

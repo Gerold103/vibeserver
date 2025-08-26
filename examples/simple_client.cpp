@@ -3,10 +3,37 @@
 #include <boost/asio/io_context.hpp>
 #include <vibeserver/vibeserver.hpp>
 
-int main()
+void print_usage(const char* program_name)
+{
+	std::cerr << "Usage: " << program_name << " [host] [port]\n"
+	          << "Default: host=localhost port=8080\n";
+}
+
+int main(int argc, char* argv[])
 {
 	// Set up logging
 	vibe::logging::Logger::setLogLevel(vibe::logging::LogLevel::Debug);
+
+	// Default connection parameters
+	std::string host = "localhost";
+	std::string port = "8080";
+
+	// Parse command line arguments
+	if (argc > 1)
+	{
+		host = argv[1];
+	}
+	if (argc > 2)
+	{
+		port = argv[2];
+	}
+	if (argc > 3)
+	{
+		print_usage(argv[0]);
+		return 1;
+	}
+
+	std::cout << "Connecting to " << host << ":" << port << std::endl;
 
 	try
 	{
@@ -15,7 +42,7 @@ int main()
 		auto executor = ioc.get_executor();
 
 		// Create a client
-		vibe::Client client(executor, "localhost", "8080");
+		vibe::Client client(executor, host, port);
 
 		// Set timeouts
 		client.setConnectTimeout(std::chrono::seconds(5));

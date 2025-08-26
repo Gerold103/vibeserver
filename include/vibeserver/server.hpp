@@ -26,6 +26,7 @@ class Server
 	void stop();
 	void setRequestHandler(RequestHandler handler);
 	void setActivityTimeout(std::chrono::milliseconds timeout);
+	unsigned short port() const;
 
  private:
 	std::unique_ptr<ServerInstance> instance_;

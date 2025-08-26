@@ -30,6 +30,7 @@ class ServerInstance
 	void stop();
 	void setRequestHandler(RequestHandler handler);
 	void setActivityTimeout(std::chrono::milliseconds timeout);
+	unsigned short port() const;
 
  private:
 	void doAccept();
@@ -102,6 +103,12 @@ void ServerInstance::start()
 		logging::Logger::debug("Failed to bind acceptor: " + ec.message());
 		return;
 	}
+
+	// If we bound to port 0, update with the actual port assigned by the OS
+	if (port_ == 0)
+	{
+		port_ = acceptor_.local_endpoint().port();
+	}
 	acceptor_.listen(asio::socket_base::max_listen_connections, ec);
 	if (ec)
 	{
@@ -126,6 +133,11 @@ void ServerInstance::setRequestHandler(RequestHandler handler)
 void ServerInstance::setActivityTimeout(std::chrono::milliseconds timeout)
 {
 	activityTimeout_ = timeout;
+}
+
+unsigned short ServerInstance::port() const
+{
+	return port_;
 }
 
 void ServerInstance::doAccept()
@@ -268,6 +280,11 @@ void Server::setRequestHandler(RequestHandler handler)
 void Server::setActivityTimeout(std::chrono::milliseconds timeout)
 {
 	instance_->setActivityTimeout(timeout);
+}
+
+unsigned short Server::port() const
+{
+	return instance_->port();
 }
 
 }  // namespace vibe
