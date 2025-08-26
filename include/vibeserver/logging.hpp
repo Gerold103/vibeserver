@@ -3,25 +3,29 @@
 #include <iostream>
 #include <string>
 
-namespace vibe {
-namespace logging {
+namespace vibe
+{
+namespace logging
+{
 
-enum class LogLevel {
-    Debug,
-    Info,
-    Off
+enum class LogLevel
+{
+	Debug,
+	Info,
+	Off
 };
 
-class Logger {
-public:
-    static void setLogLevel(LogLevel level);
-    static LogLevel getLogLevel();
+class Logger
+{
+ public:
+	static void setLogLevel(LogLevel level);
+	static LogLevel getLogLevel();
 
-    static void debug(const std::string& message);
-    static void info(const std::string& message);
+	static void debug(const std::string& message);
+	static void info(const std::string& message);
 
-private:
-    static LogLevel logLevel_;
+ private:
+	static LogLevel logLevel_;
 };
 
 }  // namespace logging
