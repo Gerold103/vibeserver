@@ -23,9 +23,9 @@ class Client
 	Client(boost::asio::any_io_executor executor, std::string_view host, std::string_view port);
 	~Client();
 
-	void sendRequest(const Request& request, RequestCallback callback);
-	void setConnectTimeout(std::chrono::milliseconds timeout);
-	void setActivityTimeout(std::chrono::milliseconds timeout);
+	void sendRequest(const Request& request,
+	                 RequestCallback callback,
+	                 std::chrono::milliseconds timeout = std::chrono::seconds(30));
 
  private:
 	std::unique_ptr<ClientInstance> instance_;

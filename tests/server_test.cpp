@@ -140,11 +140,12 @@ TEST(ServerTest, ServerClientCommunication)
 			*callback_ptr = true;
 		};
 
-		// Send the request with our callback
+		// Send the request with our callback and a specific timeout
+		std::chrono::milliseconds requestTimeout = std::chrono::seconds(5);
 
 		try
 		{
-			client.sendRequest(request, callback);
+			client.sendRequest(request, callback, requestTimeout);
 		}
 		catch (const std::exception& e)
 		{
@@ -235,6 +236,9 @@ TEST(ServerTest, ServerCustomResponse)
 	// Create a client
 	Client client(ioc.get_executor(), "127.0.0.1", std::to_string(serverPort));
 
+	// Use a standard timeout for all requests
+	std::chrono::milliseconds requestTimeout = std::chrono::seconds(1);
+
 	// Test different paths and expected responses
 	std::vector<std::pair<std::string, StatusCode>> testCases = {{"/success", StatusCode::OK},
 	                                                             {"/notfound", StatusCode::NotFound},
@@ -252,13 +256,15 @@ TEST(ServerTest, ServerCustomResponse)
 		// Flag to track if callback was called
 		std::atomic<bool> callbackCalled = false;
 
-		// Send the request
-		client.sendRequest(request,
-		                   [&callbackCalled, expectedStatus, path](const Response& response, std::error_code ec) {
-			                   ASSERT_FALSE(ec) << "Request to " << path << " failed: " << ec.message();
-			                   EXPECT_EQ(expectedStatus, response.statusCode()) << "For path: " << path;
-			                   callbackCalled = true;
-		                   });
+		// Send the request with timeout
+		client.sendRequest(
+		    request,
+		    [&callbackCalled, expectedStatus, path](const Response& response, std::error_code ec) {
+			    ASSERT_FALSE(ec) << "Request to " << path << " failed: " << ec.message();
+			    EXPECT_EQ(expectedStatus, response.statusCode()) << "For path: " << path;
+			    callbackCalled = true;
+		    },
+		    requestTimeout);
 
 		// Wait for the callback to be called (with timeout)
 		auto start = std::chrono::steady_clock::now();

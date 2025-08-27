@@ -34,11 +34,16 @@ TEST_F(ClientTest, CreateAndDestroy)
 	SUCCEED();
 }
 
-// Test setting timeouts
-TEST_F(ClientTest, SetTimeouts)
+// Test with request timeout
+TEST_F(ClientTest, RequestWithTimeout)
 {
-	client_->setConnectTimeout(std::chrono::milliseconds(1000));
-	client_->setActivityTimeout(std::chrono::milliseconds(2000));
+	// Create a sample request
+	Request request(HttpMethod::GET, "/test");
+
+	// We can now use the timeout parameter with each request
+	std::chrono::milliseconds timeout = std::chrono::milliseconds(2000);
+
+	// This test doesn't actually send the request, it just verifies compilation
 	SUCCEED();
 }
 

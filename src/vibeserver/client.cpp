@@ -28,22 +28,24 @@ class ClientInstance
 	using RequestCallback = Client::RequestCallback;
 
 	ClientInstance(boost::asio::any_io_executor executor, std::string_view host, std::string_view port);
-	void sendRequest(const Request& request, RequestCallback callback);
-	void setConnectTimeout(std::chrono::milliseconds timeout);
-	void setActivityTimeout(std::chrono::milliseconds timeout);
+	void sendRequest(const Request& request, RequestCallback callback, std::chrono::milliseconds timeout);
 
  private:
 	struct Connection;
-	void onResolve(const Request& request, RequestCallback callback, tcp::resolver::results_type results);
-	void onConnect(std::shared_ptr<Connection> connection, const Request& request, RequestCallback callback);
-	void onWrite(std::shared_ptr<Connection> connection, RequestCallback callback);
+	void onResolve(const Request& request,
+	               RequestCallback callback,
+	               std::chrono::milliseconds timeout,
+	               tcp::resolver::results_type results);
+	void onConnect(std::shared_ptr<Connection> connection,
+	               const Request& request,
+	               RequestCallback callback,
+	               std::chrono::milliseconds timeout);
+	void onWrite(std::shared_ptr<Connection> connection, RequestCallback callback, std::chrono::milliseconds timeout);
 
 	boost::asio::any_io_executor executor_;
 	tcp::resolver resolver_;
 	std::string host_;
 	std::string port_;
-	std::chrono::milliseconds connectTimeout_;
-	std::chrono::milliseconds activityTimeout_;
 };
 
 struct ClientInstance::Connection : public std::enable_shared_from_this<ClientInstance::Connection>
@@ -58,61 +60,57 @@ struct ClientInstance::Connection : public std::enable_shared_from_this<ClientIn
 // --- ClientInstance Implementation ---
 
 ClientInstance::ClientInstance(boost::asio::any_io_executor executor, std::string_view host, std::string_view port)
-    : executor_(std::move(executor)),
-      resolver_(executor_),
-      host_(host),
-      port_(port),
-      connectTimeout_(std::chrono::seconds(30)),
-      activityTimeout_(std::chrono::seconds(60))
+    : executor_(std::move(executor)), resolver_(executor_), host_(host), port_(port)
 {
 }
 
-void ClientInstance::sendRequest(const Request& request, RequestCallback callback)
+void ClientInstance::sendRequest(const Request& request, RequestCallback callback, std::chrono::milliseconds timeout)
 {
 	resolver_.async_resolve(
-	    host_, port_, [this, request, callback](const beast::error_code& ec, tcp::resolver::results_type results) {
+	    host_,
+	    port_,
+	    [this, request, callback, timeout](const beast::error_code& ec, tcp::resolver::results_type results) {
 		    if (ec)
 		    {
 			    logging::Logger::debug("Resolve failed: " + ec.message());
 			    callback({}, ec);
 			    return;
 		    }
-		    onResolve(request, callback, results);
+		    onResolve(request, callback, timeout, results);
 	    });
 }
 
-void ClientInstance::setConnectTimeout(std::chrono::milliseconds timeout)
-{
-	connectTimeout_ = timeout;
-}
+// Timeout setter methods removed as timeout is now passed with each request
 
-void ClientInstance::setActivityTimeout(std::chrono::milliseconds timeout)
-{
-	activityTimeout_ = timeout;
-}
-
-void ClientInstance::onResolve(const Request& request, RequestCallback callback, tcp::resolver::results_type results)
+void ClientInstance::onResolve(const Request& request,
+                               RequestCallback callback,
+                               std::chrono::milliseconds timeout,
+                               tcp::resolver::results_type results)
 {
 	auto connection = std::make_shared<Connection>(executor_);
-	connection->stream.expires_after(connectTimeout_);
+	connection->stream.expires_after(timeout);
 
 	beast::get_lowest_layer(connection->stream)
-	    .async_connect(results,
-	                   [this, connection, request, callback](const beast::error_code& ec, tcp::endpoint endpoint) {
-		                   boost::ignore_unused(endpoint);
-		                   if (ec)
-		                   {
-			                   logging::Logger::debug("Connect failed: " + ec.message());
-			                   callback({}, ec);
-			                   return;
-		                   }
-		                   onConnect(connection, request, callback);
-	                   });
+	    .async_connect(
+	        results,
+	        [this, connection, request, callback, timeout](const beast::error_code& ec, tcp::endpoint endpoint) {
+		        boost::ignore_unused(endpoint);
+		        if (ec)
+		        {
+			        logging::Logger::debug("Connect failed: " + ec.message());
+			        callback({}, ec);
+			        return;
+		        }
+		        onConnect(connection, request, callback, timeout);
+	        });
 }
 
-void ClientInstance::onConnect(std::shared_ptr<Connection> connection, const Request& request, RequestCallback callback)
+void ClientInstance::onConnect(std::shared_ptr<Connection> connection,
+                               const Request& request,
+                               RequestCallback callback,
+                               std::chrono::milliseconds timeout)
 {
-	beast::get_lowest_layer(connection->stream).expires_after(activityTimeout_);
+	beast::get_lowest_layer(connection->stream).expires_after(timeout);
 
 	// Initialize request in the connection object so it stays alive during async operations
 	connection->req = http::request<http::string_body>{toBeastVerb(request.method()), request.target(), 11};
@@ -132,7 +130,7 @@ void ClientInstance::onConnect(std::shared_ptr<Connection> connection, const Req
 
 	http::async_write(connection->stream,
 	                  connection->req,
-	                  [this, connection, callback](beast::error_code ec, std::size_t bytes_transferred) {
+	                  [this, connection, callback, timeout](beast::error_code ec, std::size_t bytes_transferred) {
 		                  boost::ignore_unused(bytes_transferred);
 		                  if (ec)
 		                  {
@@ -140,13 +138,15 @@ void ClientInstance::onConnect(std::shared_ptr<Connection> connection, const Req
 			                  callback({}, ec);
 			                  return;
 		                  }
-		                  onWrite(connection, callback);
+		                  onWrite(connection, callback, timeout);
 	                  });
 }
 
-void ClientInstance::onWrite(std::shared_ptr<Connection> connection, RequestCallback callback)
+void ClientInstance::onWrite(std::shared_ptr<Connection> connection,
+                             RequestCallback callback,
+                             std::chrono::milliseconds timeout)
 {
-	beast::get_lowest_layer(connection->stream).expires_after(activityTimeout_);
+	beast::get_lowest_layer(connection->stream).expires_after(timeout);
 
 	http::async_read(connection->stream,
 	                 connection->buffer,
@@ -186,17 +186,9 @@ Client::Client(boost::asio::any_io_executor executor, std::string_view host, std
 
 Client::~Client() = default;
 
-void Client::sendRequest(const Request& request, RequestCallback callback)
+void Client::sendRequest(const Request& request, RequestCallback callback, std::chrono::milliseconds timeout)
 {
-	instance_->sendRequest(request, std::move(callback));
-}
-void Client::setConnectTimeout(std::chrono::milliseconds timeout)
-{
-	instance_->setConnectTimeout(timeout);
-}
-void Client::setActivityTimeout(std::chrono::milliseconds timeout)
-{
-	instance_->setActivityTimeout(timeout);
+	instance_->sendRequest(request, std::move(callback), timeout);
 }
 
 }  // namespace vibe

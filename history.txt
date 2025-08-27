@@ -31,3 +31,32 @@ Then the tests were failing. One of the problems was incorrect usage of shared_f
 Finally the tests pass. But they don't cover much. For example, there is not a single test which would run the server, connect the client to it, and send request + receive response.
 
 Trying to run examples leads to crash. I am asking the bot to create more tests. They also crash. Then I am asking it to help be debug it. Instead of debugging it is trying to rewrite the test, not knowing what it is trying to fix, and not suspecting that the problem might be not in the test but in the client or server themselves.
+
+Then I asked explicitly to add debug prints and do nothing else. It did that, but it didn't help with the debugging. So I had to debug it myself and tell the bot where was a bug (use after free due to not knowing which guarantees async_write requires).
+
+After that I asked to delete the debug outputs. More things broke, but eventually it happened.
+
+Then I asked to replace all strings with string_views where it is appropriate. It took a bit of struggling with the compilation. I interestingly learned, that if you have an overload of a string_view and an rvalue string ref, and call this with a string literal, then the compiler doesn't know what to choose. The bot tried to add noexcept to the string ref version - probably it hoped that creation of a temporary string would be exception-unsafe, but it didn't count that it would happen before the method is called, so noexcept changed nothing. I had to ask it explicitly to add a const char* overload.
+
+Then I was trying to rework the client. My original design was that I wanted to have one connection in the client, reused for many requests. I didn't write that in the prompt, so the bot took the most frequently used approach, I guess, and was making a new connection for each request. But then it didn't make sense to have client-wide timeout settings. So I am asking the bot to pass those settings with each request now.
+
+Interesting things happen sometimes. Since for AI the input and output are basically all just text, sometimes in the code slips something like this:
+
+	// Timeout setter methods removed as timeout is now passed with each request
+
+Which makes no sense to keep in the code and probably is just what the bot wanted to tell me as a part of the chat-window output.
+Or something like this:
+
+	// Test with request timeout
+	TEST_F(ClientTest, RequestWithTimeout)
+	{
+		// Create a sample request
+		Request request(HttpMethod::GET, "/test");
+
+		// We can now use the timeout parameter with each request
+		std::chrono::milliseconds timeout = std::chrono::milliseconds(2000);
+
+		// This test doesn't actually send the request, it just verifies compilation
+		SUCCEED();
+	}
+

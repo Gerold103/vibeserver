@@ -44,33 +44,35 @@ int main(int argc, char* argv[])
 		// Create a client
 		vibe::Client client(executor, host, port);
 
-		// Set timeouts
-		client.setConnectTimeout(std::chrono::seconds(5));
-		client.setActivityTimeout(std::chrono::seconds(10));
+		// Define request timeout for all requests
+		std::chrono::milliseconds requestTimeout = std::chrono::seconds(10);
 
 		// Create a GET request
 		vibe::Request request(vibe::HttpMethod::GET, "/");
 		request.addHeader("User-Agent", "VibeServer Client Example");
 
-		// Send the request asynchronously
-		client.sendRequest(request, [](const vibe::Response& res, const std::error_code& ec) {
-			if (ec)
-			{
-				std::cerr << "Error: " << ec.message() << std::endl;
-				return;
-			}
+		// Send the request asynchronously with timeout
+		client.sendRequest(
+		    request,
+		    [](const vibe::Response& res, const std::error_code& ec) {
+			    if (ec)
+			    {
+				    std::cerr << "Error: " << ec.message() << std::endl;
+				    return;
+			    }
 
-			std::cout << "Response status: " << static_cast<int>(res.statusCode()) << " "
-			          << vibe::reasonPhrase(res.statusCode()) << std::endl;
+			    std::cout << "Response status: " << static_cast<int>(res.statusCode()) << " "
+			              << vibe::reasonPhrase(res.statusCode()) << std::endl;
 
-			std::cout << "Headers:" << std::endl;
-			for (const auto& header : res.headers())
-			{
-				std::cout << "  " << header.first << ": " << header.second << std::endl;
-			}
+			    std::cout << "Headers:" << std::endl;
+			    for (const auto& header : res.headers())
+			    {
+				    std::cout << "  " << header.first << ": " << header.second << std::endl;
+			    }
 
-			std::cout << "Body: " << res.body() << std::endl;
-		});
+			    std::cout << "Body: " << res.body() << std::endl;
+		    },
+		    requestTimeout);
 
 		// Create a POST request
 		vibe::Request postRequest(vibe::HttpMethod::POST, "/echo");
@@ -78,22 +80,25 @@ int main(int argc, char* argv[])
 		postRequest.addHeader("Content-Type", "text/plain");
 		postRequest.setBody("Hello, VibeServer!");
 
-		// Send the POST request asynchronously
-		client.sendRequest(postRequest, [&ioc](const vibe::Response& res, const std::error_code& ec) {
-			if (ec)
-			{
-				std::cerr << "Error: " << ec.message() << std::endl;
-				return;
-			}
+		// Send the POST request asynchronously with timeout
+		client.sendRequest(
+		    postRequest,
+		    [&ioc](const vibe::Response& res, const std::error_code& ec) {
+			    if (ec)
+			    {
+				    std::cerr << "Error: " << ec.message() << std::endl;
+				    return;
+			    }
 
-			std::cout << "\nPOST Response status: " << static_cast<int>(res.statusCode()) << " "
-			          << vibe::reasonPhrase(res.statusCode()) << std::endl;
+			    std::cout << "\nPOST Response status: " << static_cast<int>(res.statusCode()) << " "
+			              << vibe::reasonPhrase(res.statusCode()) << std::endl;
 
-			std::cout << "Body: " << res.body() << std::endl;
+			    std::cout << "Body: " << res.body() << std::endl;
 
-			// Stop the io_context after the last request completes
-			ioc.stop();  // More elegant way to stop the io_context
-		});
+			    // Stop the io_context after the last request completes
+			    ioc.stop();  // More elegant way to stop the io_context
+		    },
+		    requestTimeout);
 
 		// Run the io_context to perform async operations
 		ioc.run();
