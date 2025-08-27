@@ -60,3 +60,7 @@ Or something like this:
 		SUCCEED();
 	}
 
+The timeout eventually we have managed to pass to the requests. Then I noticed, that the code is not thread-safe in a sense that if the client is running in one asio thread, and I send requests to it from any other thread, then it might break. So I asked to do everything in strands, and each operation must go through a strand. Each connection has its own strand. This allows multiple asio workers to serve one client, and the requests can be parallel.
+
+
+

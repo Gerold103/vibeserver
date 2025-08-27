@@ -1,10 +1,9 @@
-// ...existing includes...
-#include <boost/asio/strand.hpp>
-#include <boost/beast/core.hpp>
-#include <boost/beast/http.hpp>
-#include <vibeserver/client.hpp>
-#include <vibeserver/logging.hpp>
-
+#include <assert.h>
+#include <boost/asio/bind_executor.hpp>
+#include <boost/asio/connect.hpp>
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/steady_timer.hpp>
 #include <boost/asio/strand.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
@@ -32,149 +31,255 @@ class ClientInstance
 
  private:
 	struct Connection;
-	void onResolve(const Request& request,
-	               RequestCallback callback,
-	               std::chrono::milliseconds timeout,
-	               tcp::resolver::results_type results);
-	void onConnect(std::shared_ptr<Connection> connection,
-	               const Request& request,
-	               RequestCallback callback,
-	               std::chrono::milliseconds timeout);
-	void onWrite(std::shared_ptr<Connection> connection, RequestCallback callback, std::chrono::milliseconds timeout);
 
 	boost::asio::any_io_executor executor_;
-	tcp::resolver resolver_;
 	std::string host_;
 	std::string port_;
 };
 
 struct ClientInstance::Connection : public std::enable_shared_from_this<ClientInstance::Connection>
 {
-	explicit Connection(const asio::any_io_executor& executor);
-	beast::tcp_stream stream;
-	beast::flat_buffer buffer;
-	http::response_parser<http::string_body> parser;
-	http::request<http::string_body> req;  // Store the request object in the connection
+	explicit Connection(const asio::any_io_executor& executor,
+	                    std::string_view host,
+	                    std::string_view port,
+	                    std::chrono::milliseconds timeout,
+	                    RequestCallback callback,
+	                    const Request& request);
+
+	void start();
+	void onResolve(beast::error_code ec, tcp::resolver::results_type results);
+	void onConnect(beast::error_code ec, tcp::endpoint endpoint);
+	void onWrite(beast::error_code ec, std::size_t bytes_transferred);
+	void onRead(beast::error_code ec, std::size_t bytes_transferred);
+	void onTimeout();
+
+	void doCancel();
+
+	// The strand ensures that handlers will not execute concurrently
+	asio::strand<asio::any_io_executor> strand_;
+	tcp::resolver resolver_;
+	tcp::socket socket_;
+	beast::flat_buffer buffer_;
+	http::response_parser<http::string_body> parser_;
+	http::request<http::string_body> request_;
+	RequestCallback callback_;
+	asio::steady_timer timer_;
+	std::string host_;
+	std::string port_;
+	bool cancelled_;
 };
 
 // --- ClientInstance Implementation ---
 
 ClientInstance::ClientInstance(boost::asio::any_io_executor executor, std::string_view host, std::string_view port)
-    : executor_(std::move(executor)), resolver_(executor_), host_(host), port_(port)
+    : executor_(std::move(executor)), host_(host), port_(port)
 {
 }
 
 void ClientInstance::sendRequest(const Request& request, RequestCallback callback, std::chrono::milliseconds timeout)
 {
-	resolver_.async_resolve(
-	    host_,
-	    port_,
-	    [this, request, callback, timeout](const beast::error_code& ec, tcp::resolver::results_type results) {
-		    if (ec)
-		    {
-			    logging::Logger::debug("Resolve failed: " + ec.message());
-			    callback({}, ec);
-			    return;
-		    }
-		    onResolve(request, callback, timeout, results);
-	    });
+	// Create a shared_ptr to a connection that will manage the entire request lifecycle
+	auto connection = std::make_shared<Connection>(executor_, host_, port_, timeout, std::move(callback), request);
+
+	// Start the async operations
+	connection->start();
 }
 
-// Timeout setter methods removed as timeout is now passed with each request
+// --- Connection Implementation ---
 
-void ClientInstance::onResolve(const Request& request,
-                               RequestCallback callback,
-                               std::chrono::milliseconds timeout,
-                               tcp::resolver::results_type results)
+ClientInstance::Connection::Connection(const asio::any_io_executor& executor,
+                                       std::string_view host,
+                                       std::string_view port,
+                                       std::chrono::milliseconds timeout,
+                                       RequestCallback callback,
+                                       const Request& request)
+    : strand_(asio::make_strand(executor)),
+      resolver_(strand_),
+      socket_(strand_),
+      request_(http::request<http::string_body>{toBeastVerb(request.method()), request.target(), 11}),
+      callback_(std::move(callback)),
+      timer_(strand_),
+      host_(host),
+      port_(port),
+      cancelled_(false)
 {
-	auto connection = std::make_shared<Connection>(executor_);
-	connection->stream.expires_after(timeout);
-
-	beast::get_lowest_layer(connection->stream)
-	    .async_connect(
-	        results,
-	        [this, connection, request, callback, timeout](const beast::error_code& ec, tcp::endpoint endpoint) {
-		        boost::ignore_unused(endpoint);
-		        if (ec)
-		        {
-			        logging::Logger::debug("Connect failed: " + ec.message());
-			        callback({}, ec);
-			        return;
-		        }
-		        onConnect(connection, request, callback, timeout);
-	        });
-}
-
-void ClientInstance::onConnect(std::shared_ptr<Connection> connection,
-                               const Request& request,
-                               RequestCallback callback,
-                               std::chrono::milliseconds timeout)
-{
-	beast::get_lowest_layer(connection->stream).expires_after(timeout);
-
-	// Initialize request in the connection object so it stays alive during async operations
-	connection->req = http::request<http::string_body>{toBeastVerb(request.method()), request.target(), 11};
-	connection->req.set(http::field::host, host_);
-	connection->req.set(http::field::user_agent, BOOST_BEAST_VERSION_STRING);
+	// Set HTTP headers
+	request_.set(http::field::host, host_);
+	request_.set(http::field::user_agent, BOOST_BEAST_VERSION_STRING);
 
 	for (const auto& header : request.headers())
 	{
-		connection->req.set(header.first, header.second);
+		request_.set(header.first, header.second);
 	}
 
 	if (!request.body().empty())
 	{
-		connection->req.body() = request.body();
-		connection->req.prepare_payload();
+		request_.body() = request.body();
+		request_.prepare_payload();
 	}
 
-	http::async_write(connection->stream,
-	                  connection->req,
-	                  [this, connection, callback, timeout](beast::error_code ec, std::size_t bytes_transferred) {
-		                  boost::ignore_unused(bytes_transferred);
-		                  if (ec)
-		                  {
-			                  logging::Logger::debug("Write failed: " + ec.message());
-			                  callback({}, ec);
-			                  return;
-		                  }
-		                  onWrite(connection, callback, timeout);
-	                  });
+	// Set up the timer expiry but don't start async wait yet (will be done in start())
+	timer_.expires_after(timeout);
 }
 
-void ClientInstance::onWrite(std::shared_ptr<Connection> connection,
-                             RequestCallback callback,
-                             std::chrono::milliseconds timeout)
+void ClientInstance::Connection::start()
 {
-	beast::get_lowest_layer(connection->stream).expires_after(timeout);
+	// The connection cannot be cancelled at this point, since it's called right after construction
+	assert(!cancelled_ && "Connection should not be cancelled when start() is called");
 
-	http::async_read(connection->stream,
-	                 connection->buffer,
-	                 connection->parser,
-	                 [connection, callback](beast::error_code ec, std::size_t bytes_transferred) {
-		                 boost::ignore_unused(bytes_transferred);
-		                 if (ec)
-		                 {
-			                 logging::Logger::debug("Read failed: " + ec.message());
-			                 callback({}, ec);
-			                 return;
-		                 }
+	// Start the timer
+	timer_.async_wait([self = shared_from_this()](const beast::error_code& ec) {
+		// If there's any error (like timer was cancelled), the request has likely
+		// completed already and there's no need to handle the timeout
+		if (!ec)
+		{
+			self->onTimeout();
+		}
+	});
 
-		                 auto& beastResponse = connection->parser.get();
-		                 Response response(static_cast<StatusCode>(beastResponse.result_int()));
-
-		                 for (const auto& field : beastResponse)
-		                 {
-			                 response.addHeader(field.name_string(), field.value());
-		                 }
-		                 response.setBody(beastResponse.body());
-
-		                 callback(response, ec);
-	                 });
+	// Start the async resolve through the strand
+	resolver_.async_resolve(
+	    host_, port_, [self = shared_from_this()](const beast::error_code& ec, tcp::resolver::results_type results) {
+		    self->onResolve(ec, results);
+	    });
 }
 
-ClientInstance::Connection::Connection(const asio::any_io_executor& executor) : stream(executor)
+void ClientInstance::Connection::onResolve(beast::error_code ec, tcp::resolver::results_type results)
 {
+	if (cancelled_)
+	{
+		return;
+	}
+
+	if (ec)
+	{
+		logging::Logger::debug("Resolve failed: " + ec.message());
+		callback_({}, ec);
+		return;
+	}
+
+	// Connect through the strand
+	asio::async_connect(
+	    socket_, results, [self = shared_from_this()](const beast::error_code& ec, tcp::endpoint endpoint) {
+		    self->onConnect(ec, endpoint);
+	    });
+}
+
+void ClientInstance::Connection::onConnect(beast::error_code ec, tcp::endpoint endpoint)
+{
+	boost::ignore_unused(endpoint);
+
+	if (cancelled_)
+	{
+		return;
+	}
+
+	if (ec)
+	{
+		logging::Logger::debug("Connect failed: " + ec.message());
+		callback_({}, ec);
+		return;
+	}
+
+	// Write the HTTP request to the socket
+	http::async_write(
+	    socket_, request_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
+		    self->onWrite(ec, bytes_transferred);
+	    });
+}
+
+void ClientInstance::Connection::onWrite(beast::error_code ec, std::size_t bytes_transferred)
+{
+	boost::ignore_unused(bytes_transferred);
+
+	if (cancelled_)
+	{
+		return;
+	}
+
+	if (ec)
+	{
+		logging::Logger::debug("Write failed: " + ec.message());
+		callback_({}, ec);
+		return;
+	}
+
+	// Read the HTTP response
+	http::async_read(
+	    socket_, buffer_, parser_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
+		    self->onRead(ec, bytes_transferred);
+	    });
+}
+
+void ClientInstance::Connection::onRead(beast::error_code ec, std::size_t bytes_transferred)
+{
+	boost::ignore_unused(bytes_transferred);
+
+	if (cancelled_)
+	{
+		return;
+	}
+
+	// Cancel the timer as we're done with the request
+	timer_.cancel();
+
+	if (ec)
+	{
+		logging::Logger::debug("Read failed: " + ec.message());
+		callback_({}, ec);
+		return;
+	}
+
+	// Build the response and invoke the callback
+	auto& beastResponse = parser_.get();
+	Response response(static_cast<StatusCode>(beastResponse.result_int()));
+
+	for (const auto& field : beastResponse)
+	{
+		response.addHeader(field.name_string(), field.value());
+	}
+	response.setBody(beastResponse.body());
+
+	callback_(response, ec);
+}
+
+void ClientInstance::Connection::onTimeout()
+{
+	if (cancelled_)
+	{
+		return;
+	}
+
+	logging::Logger::debug("Connection timeout");
+	doCancel();
+
+	// Create an operation_aborted error to return to the callback
+	beast::error_code ec = asio::error::operation_aborted;
+	callback_({}, ec);
+}
+
+void ClientInstance::Connection::doCancel()
+{
+	if (cancelled_)
+	{
+		return;
+	}
+
+	cancelled_ = true;
+
+	beast::error_code ec;
+
+	// Cancel any ongoing resolver operation
+	resolver_.cancel();
+
+	// Close the socket if it's open
+	if (socket_.is_open())
+	{
+		socket_.close(ec);
+	}
+
+	// Cancel the timer
+	timer_.cancel();
 }
 
 // --- Client forwarding ---
