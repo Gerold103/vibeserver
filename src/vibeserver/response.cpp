@@ -23,19 +23,19 @@ const Response::HeadersMap& Response::headers() const
 	return headers_;
 }
 
-void Response::addHeader(const std::string& name, const std::string& value)
+void Response::addHeader(std::string_view name, std::string_view value)
 {
-	headers_[name] = value;
+	headers_[std::string(name)] = std::string(value);
 }
 
-bool Response::hasHeader(const std::string& name) const
+bool Response::hasHeader(std::string_view name) const
 {
-	return headers_.find(name) != headers_.end();
+	return headers_.find(std::string(name)) != headers_.end();
 }
 
-std::string Response::getHeader(const std::string& name) const
+std::string Response::getHeader(std::string_view name) const
 {
-	auto it = headers_.find(name);
+	auto it = headers_.find(std::string(name));
 	if (it != headers_.end())
 	{
 		return it->second;
@@ -43,12 +43,12 @@ std::string Response::getHeader(const std::string& name) const
 	return "";
 }
 
-const std::string& Response::body() const
+std::string_view Response::body() const
 {
 	return body_;
 }
 
-void Response::setBody(const std::string& body)
+void Response::setBody(std::string_view body)
 {
 	body_ = body;
 }
@@ -58,14 +58,19 @@ void Response::setBody(std::string&& body)
 	body_ = std::move(body);
 }
 
+void Response::setBody(const char* str)
+{
+	body_ = str;
+}
+
 std::string statusCodeToString(StatusCode statusCode)
 {
 	return std::to_string(static_cast<int>(statusCode));
 }
 
-std::string reasonPhrase(StatusCode statusCode)
+std::string_view reasonPhrase(StatusCode statusCode)
 {
-	static const std::unordered_map<StatusCode, std::string> reasonPhrases = {
+	static const std::unordered_map<StatusCode, std::string_view> reasonPhrases = {
 	    {StatusCode::OK, "OK"},
 	    {StatusCode::Created, "Created"},
 	    {StatusCode::Accepted, "Accepted"},

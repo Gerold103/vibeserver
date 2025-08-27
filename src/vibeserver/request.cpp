@@ -5,7 +5,7 @@
 namespace vibe
 {
 
-Request::Request(HttpMethod method, const std::string& target) : method_(method), target_(target)
+Request::Request(HttpMethod method, std::string_view target) : method_(method), target_(target)
 {
 }
 
@@ -19,12 +19,12 @@ void Request::setMethod(HttpMethod method)
 	method_ = method;
 }
 
-const std::string& Request::target() const
+std::string_view Request::target() const
 {
 	return target_;
 }
 
-void Request::setTarget(const std::string& target)
+void Request::setTarget(std::string_view target)
 {
 	target_ = target;
 }
@@ -34,19 +34,19 @@ const Request::HeadersMap& Request::headers() const
 	return headers_;
 }
 
-void Request::addHeader(const std::string& name, const std::string& value)
+void Request::addHeader(std::string_view name, std::string_view value)
 {
-	headers_[name] = value;
+	headers_[std::string(name)] = std::string(value);
 }
 
-bool Request::hasHeader(const std::string& name) const
+bool Request::hasHeader(std::string_view name) const
 {
-	return headers_.find(name) != headers_.end();
+	return headers_.find(std::string(name)) != headers_.end();
 }
 
-std::string Request::getHeader(const std::string& name) const
+std::string Request::getHeader(std::string_view name) const
 {
-	auto it = headers_.find(name);
+	auto it = headers_.find(std::string(name));
 	if (it != headers_.end())
 	{
 		return it->second;
@@ -54,12 +54,12 @@ std::string Request::getHeader(const std::string& name) const
 	return "";
 }
 
-const std::string& Request::body() const
+std::string_view Request::body() const
 {
 	return body_;
 }
 
-void Request::setBody(const std::string& body)
+void Request::setBody(std::string_view body)
 {
 	body_ = body;
 }
@@ -67,6 +67,11 @@ void Request::setBody(const std::string& body)
 void Request::setBody(std::string&& body)
 {
 	body_ = std::move(body);
+}
+
+void Request::setBody(const char* str)
+{
+	body_ = str;
 }
 
 std::string methodToString(HttpMethod method)
@@ -92,7 +97,7 @@ std::string methodToString(HttpMethod method)
 	}
 }
 
-HttpMethod stringToMethod(const std::string& method)
+HttpMethod stringToMethod(std::string_view method)
 {
 	if (method == "GET")
 		return HttpMethod::GET;
@@ -109,7 +114,7 @@ HttpMethod stringToMethod(const std::string& method)
 	if (method == "PATCH")
 		return HttpMethod::PATCH;
 
-	throw std::invalid_argument("Unknown HTTP method: " + method);
+	throw std::invalid_argument("Unknown HTTP method: " + std::string(method));
 }
 
 }  // namespace vibe

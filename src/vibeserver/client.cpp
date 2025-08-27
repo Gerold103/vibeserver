@@ -27,7 +27,7 @@ class ClientInstance
  public:
 	using RequestCallback = Client::RequestCallback;
 
-	ClientInstance(boost::asio::any_io_executor executor, const std::string& host, const std::string& port);
+	ClientInstance(boost::asio::any_io_executor executor, std::string_view host, std::string_view port);
 	void sendRequest(const Request& request, RequestCallback callback);
 	void setConnectTimeout(std::chrono::milliseconds timeout);
 	void setActivityTimeout(std::chrono::milliseconds timeout);
@@ -57,7 +57,7 @@ struct ClientInstance::Connection : public std::enable_shared_from_this<ClientIn
 
 // --- ClientInstance Implementation ---
 
-ClientInstance::ClientInstance(boost::asio::any_io_executor executor, const std::string& host, const std::string& port)
+ClientInstance::ClientInstance(boost::asio::any_io_executor executor, std::string_view host, std::string_view port)
     : executor_(std::move(executor)),
       resolver_(executor_),
       host_(host),
@@ -179,7 +179,7 @@ ClientInstance::Connection::Connection(const asio::any_io_executor& executor) : 
 
 // --- Client forwarding ---
 
-Client::Client(boost::asio::any_io_executor executor, const std::string& host, const std::string& port)
+Client::Client(boost::asio::any_io_executor executor, std::string_view host, std::string_view port)
     : instance_(std::make_unique<ClientInstance>(std::move(executor), host, port))
 {
 }

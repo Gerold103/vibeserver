@@ -26,7 +26,7 @@ class ServerInstance
  public:
 	using RequestHandler = Server::RequestHandler;
 
-	ServerInstance(boost::asio::any_io_executor executor, const std::string& address, unsigned short port);
+	ServerInstance(boost::asio::any_io_executor executor, std::string_view address, unsigned short port);
 	void start();
 	void stop();
 	void setRequestHandler(RequestHandler handler);
@@ -72,7 +72,7 @@ class ServerInstance::Session : public std::enable_shared_from_this<ServerInstan
 
 // --- ServerInstance Implementation ---
 
-ServerInstance::ServerInstance(boost::asio::any_io_executor executor, const std::string& address, unsigned short port)
+ServerInstance::ServerInstance(boost::asio::any_io_executor executor, std::string_view address, unsigned short port)
     : executor_(std::move(executor)),
       acceptor_(asio::make_strand(executor_)),
       address_(address),
@@ -267,7 +267,7 @@ void ServerInstance::Session::doClose()
 
 // --- Server forwarding ---
 
-Server::Server(boost::asio::any_io_executor executor, const std::string& address, unsigned short port)
+Server::Server(boost::asio::any_io_executor executor, std::string_view address, unsigned short port)
     : instance_(std::make_unique<ServerInstance>(std::move(executor), address, port))
 {
 }

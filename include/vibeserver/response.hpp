@@ -3,6 +3,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace vibe
 {
@@ -59,13 +60,15 @@ class Response
 	void setStatusCode(StatusCode statusCode);
 
 	const HeadersMap& headers() const;
-	void addHeader(const std::string& name, const std::string& value);
-	bool hasHeader(const std::string& name) const;
-	std::string getHeader(const std::string& name) const;
+	void addHeader(std::string_view name, std::string_view value);
+	bool hasHeader(std::string_view name) const;
+	std::string getHeader(std::string_view name) const;
 
-	const std::string& body() const;
-	void setBody(const std::string& body);
+	std::string_view body() const;
+	void setBody(std::string_view body);
 	void setBody(std::string&& body);
+	// Specific overload for string literals
+	void setBody(const char* str);
 
  private:
 	StatusCode statusCode_ = StatusCode::OK;
@@ -74,6 +77,6 @@ class Response
 };
 
 std::string statusCodeToString(StatusCode statusCode);
-std::string reasonPhrase(StatusCode statusCode);
+std::string_view reasonPhrase(StatusCode statusCode);
 
 }  // namespace vibe

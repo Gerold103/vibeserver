@@ -3,6 +3,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace vibe
@@ -28,22 +29,24 @@ class Request
 	Request() : method_(HttpMethod::GET), target_("/")
 	{
 	}
-	Request(HttpMethod method, const std::string& target);
+	Request(HttpMethod method, std::string_view target);
 
 	HttpMethod method() const;
 	void setMethod(HttpMethod method);
 
-	const std::string& target() const;
-	void setTarget(const std::string& target);
+	std::string_view target() const;
+	void setTarget(std::string_view target);
 
 	const HeadersMap& headers() const;
-	void addHeader(const std::string& name, const std::string& value);
-	bool hasHeader(const std::string& name) const;
-	std::string getHeader(const std::string& name) const;
+	void addHeader(std::string_view name, std::string_view value);
+	bool hasHeader(std::string_view name) const;
+	std::string getHeader(std::string_view name) const;
 
-	const std::string& body() const;
-	void setBody(const std::string& body);
+	std::string_view body() const;
+	void setBody(std::string_view body);
 	void setBody(std::string&& body);
+	// Specific overload for string literals
+	void setBody(const char* str);
 
  private:
 	HttpMethod method_;
@@ -53,6 +56,5 @@ class Request
 };
 
 std::string methodToString(HttpMethod method);
-HttpMethod stringToMethod(const std::string& method);
-
+HttpMethod stringToMethod(std::string_view method);
 }  // namespace vibe

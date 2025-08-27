@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <boost/asio/any_io_executor.hpp>
 #include <vibeserver/request.hpp>
 #include <vibeserver/response.hpp>
@@ -19,7 +20,7 @@ class Server
  public:
 	using RequestHandler = std::function<void(const Request&, Response&)>;
 
-	Server(boost::asio::any_io_executor executor, const std::string& address, unsigned short port);
+	Server(boost::asio::any_io_executor executor, std::string_view address, unsigned short port);
 	~Server();
 
 	void start();

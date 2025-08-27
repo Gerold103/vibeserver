@@ -77,7 +77,7 @@ TEST(ServerTest, ServerClientCommunication)
 			receivedBody = req.body();
 
 			res.setStatusCode(StatusCode::OK);
-			res.setBody("Echo: " + req.body());
+			res.setBody("Echo: " + std::string(req.body()));
 		});
 
 		// Start the server
