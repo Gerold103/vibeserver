@@ -41,7 +41,6 @@ class ServerInstance
 	unsigned short port_;
 	std::chrono::milliseconds activityTimeout_;
 	ServerRequestHandler requestHandler_;
-	bool stopped_ = false;
 };
 
 class ServerInstance::Session : public std::enable_shared_from_this<ServerInstance::Session>
@@ -95,7 +94,8 @@ ServerInstance::~ServerInstance()
 void ServerInstance::start()
 {
 	asio::post(strand_, [this]() {
-		if (stopped_)
+		// Don't start if acceptor is already open
+		if (acceptor_.is_open())
 		{
 			return;
 		}
@@ -147,9 +147,8 @@ void ServerInstance::start()
 void ServerInstance::stop()
 {
 	asio::post(strand_, [this]() {
-		if (!stopped_)
+		if (acceptor_.is_open())
 		{
-			stopped_ = true;
 			acceptor_.close();
 			logInfo("Server stopped");
 		}
@@ -178,7 +177,7 @@ void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
 		std::make_shared<Session>(executor_, std::move(socket), requestHandler_, activityTimeout_)->start();
 	}
 
-	if (!stopped_ && acceptor_.is_open())
+	if (acceptor_.is_open())
 	{
 		doAccept();
 	}
