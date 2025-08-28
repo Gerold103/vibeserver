@@ -46,29 +46,23 @@ class ServerInstance : public std::enable_shared_from_this<ServerInstance>
 class ServerInstance::Session : public std::enable_shared_from_this<ServerInstance::Session>
 {
  public:
-	Session(boost::asio::any_io_executor executor,
-	        tcp::socket&& socket,
-	        ServerRequestHandler handler,
-	        std::chrono::milliseconds timeout);
+	Session(tcp::socket&& socket, ServerRequestHandler handler, std::chrono::milliseconds timeout);
 	void start();
 
  private:
 	void doRead();
 	void onRead(beast::error_code ec, std::size_t bytes_transferred);
 	void handleRequest();
-	void doWrite(http::response<http::string_body>&& res);
-	void onWrite(std::shared_ptr<http::response<http::string_body>> res,
-	             beast::error_code ec,
-	             std::size_t bytes_transferred);
+	void doWrite();
+	void onWrite(beast::error_code ec, std::size_t bytes_transferred);
 	void doClose();
 	void resetTimer();
 	void onTimeout(beast::error_code ec);
-
-	asio::strand<asio::any_io_executor> strand_;
 	tcp::socket socket_;
 	asio::steady_timer timer_;
 	beast::flat_buffer buffer_;
 	http::request<http::string_body> req_;
+	http::response<http::string_body> res_;
 	ServerRequestHandler handler_;
 	std::chrono::milliseconds timeout_;
 };
@@ -162,9 +156,10 @@ unsigned short ServerInstance::port() const
 
 void ServerInstance::doAccept()
 {
-	acceptor_.async_accept(executor_, [self = shared_from_this()](beast::error_code ec, tcp::socket socket) {
-		self->onAccept(ec, std::move(socket));
-	});
+	acceptor_.async_accept(asio::make_strand(executor_),
+	                       [self = shared_from_this()](beast::error_code ec, tcp::socket socket) {
+		                       self->onAccept(ec, std::move(socket));
+	                       });
 }
 
 void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
@@ -175,7 +170,7 @@ void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
 	}
 	else
 	{
-		std::make_shared<Session>(executor_, std::move(socket), requestHandler_, activityTimeout_)->start();
+		std::make_shared<Session>(std::move(socket), requestHandler_, activityTimeout_)->start();
 	}
 
 	if (acceptor_.is_open())
@@ -186,21 +181,14 @@ void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
 
 // --- Session Implementation ---
 
-ServerInstance::Session::Session(boost::asio::any_io_executor executor,
-                                 tcp::socket&& socket,
-                                 ServerRequestHandler handler,
-                                 std::chrono::milliseconds timeout)
-    : strand_(asio::make_strand(executor)),
-      socket_(std::move(socket)),
-      timer_(strand_),
-      handler_(std::move(handler)),
-      timeout_(timeout)
+ServerInstance::Session::Session(tcp::socket&& socket, ServerRequestHandler handler, std::chrono::milliseconds timeout)
+    : socket_(std::move(socket)), timer_(socket_.get_executor()), handler_(std::move(handler)), timeout_(timeout)
 {
 }
 
 void ServerInstance::Session::start()
 {
-	asio::post(strand_, [self = shared_from_this()]() {
+	asio::post(socket_.get_executor(), [self = shared_from_this()]() {
 		self->resetTimer();
 		self->doRead();
 	});
@@ -234,12 +222,9 @@ void ServerInstance::Session::doRead()
 
 	resetTimer();
 	http::async_read(
-	    socket_,
-	    buffer_,
-	    req_,
-	    asio::bind_executor(strand_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
+	    socket_, buffer_, req_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
 		    self->onRead(ec, bytes_transferred);
-	    }));
+	    });
 }
 
 void ServerInstance::Session::onRead(beast::error_code ec, std::size_t bytes_transferred)
@@ -252,15 +237,17 @@ void ServerInstance::Session::onRead(beast::error_code ec, std::size_t bytes_tra
 		return;
 	}
 
-	if (ec == http::error::end_of_stream)
-	{
-		return doClose();
-	}
-
 	if (ec)
 	{
-		logDebug("Read failed: " + ec.message());
-		return;
+		if (ec == http::error::end_of_stream)
+		{
+			logDebug("End of stream");
+		}
+		else
+		{
+			logDebug("Read failed: " + ec.message());
+		}
+		return doClose();
 	}
 
 	handleRequest();
@@ -287,23 +274,23 @@ void ServerInstance::Session::handleRequest()
 	Response response;
 	handler_(request, response);
 
-	http::response<http::string_body> res{static_cast<http::status>(response.statusCode()), req_.version()};
-	res.set(http::field::server, BOOST_BEAST_VERSION_STRING);
+	res_ = http::response<http::string_body>{static_cast<http::status>(response.statusCode()), req_.version()};
+	res_.set(http::field::server, BOOST_BEAST_VERSION_STRING);
 	for (const auto& header : response.headers())
 	{
-		res.set(header.first, header.second);
+		res_.set(header.first, header.second);
 	}
-	res.body() = response.body();
+	res_.body() = response.body();
 
-	res.keep_alive(req_.keep_alive());
-	if (!res.has_content_length() && !response.body().empty())
+	res_.keep_alive(req_.keep_alive());
+	if (!res_.has_content_length() && !response.body().empty())
 	{
-		res.content_length(response.body().size());
+		res_.content_length(response.body().size());
 	}
-	doWrite(std::move(res));
+	doWrite();
 }
 
-void ServerInstance::Session::doWrite(http::response<http::string_body>&& res)
+void ServerInstance::Session::doWrite()
 {
 	// Check if socket is still open
 	if (!socket_.is_open())
@@ -312,21 +299,13 @@ void ServerInstance::Session::doWrite(http::response<http::string_body>&& res)
 	}
 
 	resetTimer();
-	auto sp = std::make_shared<http::response<http::string_body>>(std::move(res));
-	http::async_write(
-	    socket_,
-	    *sp,
-	    asio::bind_executor(strand_,
-	                        [self = shared_from_this(), sp](beast::error_code ec, std::size_t bytes_transferred) {
-		                        self->onWrite(sp, ec, bytes_transferred);
-	                        }));
+	http::async_write(socket_, res_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
+		self->onWrite(ec, bytes_transferred);
+	});
 }
 
-void ServerInstance::Session::onWrite(std::shared_ptr<http::response<http::string_body>> res,
-                                      beast::error_code ec,
-                                      std::size_t bytes_transferred)
+void ServerInstance::Session::onWrite(beast::error_code ec, std::size_t bytes_transferred)
 {
-	boost::ignore_unused(res);
 	boost::ignore_unused(bytes_transferred);
 
 	// Check if socket is still open
@@ -338,9 +317,9 @@ void ServerInstance::Session::onWrite(std::shared_ptr<http::response<http::strin
 	if (ec)
 	{
 		logDebug("Write failed: " + ec.message());
-		return;
+		return doClose();
 	}
-	if (!res->keep_alive())
+	if (!res_.keep_alive())
 	{
 		return doClose();
 	}
@@ -351,7 +330,6 @@ void ServerInstance::Session::onWrite(std::shared_ptr<http::response<http::strin
 void ServerInstance::Session::doClose()
 {
 	beast::error_code ec;
-	socket_.shutdown(tcp::socket::shutdown_send, ec);
 	socket_.close(ec);
 	timer_.cancel();
 }
@@ -365,8 +343,9 @@ Server::Server(boost::asio::any_io_executor executor, ServerParams params)
 
 Server::~Server()
 {
-	// The instance_->stop() is called in ServerInstance destructor
-	// which is called by ~unique_ptr
+	// Explicitly call stop() since instance_ is now a shared_ptr and might
+	// still be kept alive by pending asynchronous operations
+	instance_->stop();
 }
 
 void Server::start()
