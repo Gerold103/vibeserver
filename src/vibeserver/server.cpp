@@ -21,8 +21,6 @@ using tcp = ip::tcp;
 class ServerInstance
 {
  public:
-	using RequestHandler = Server::RequestHandler;
-
 	ServerInstance(boost::asio::any_io_executor executor, ServerParams params);
 	~ServerInstance();
 	void start();
@@ -41,7 +39,7 @@ class ServerInstance
 	std::string address_;
 	unsigned short port_;
 	std::chrono::milliseconds activityTimeout_;
-	RequestHandler requestHandler_;
+	ServerRequestHandler requestHandler_;
 	bool stopped_ = false;
 };
 
@@ -50,7 +48,7 @@ class ServerInstance::Session : public std::enable_shared_from_this<ServerInstan
  public:
 	Session(boost::asio::any_io_executor executor,
 	        tcp::socket&& socket,
-	        ServerInstance::RequestHandler handler,
+	        ServerRequestHandler handler,
 	        std::chrono::milliseconds timeout);
 	void start();
 
@@ -71,7 +69,7 @@ class ServerInstance::Session : public std::enable_shared_from_this<ServerInstan
 	asio::steady_timer timer_;
 	beast::flat_buffer buffer_;
 	http::request<http::string_body> req_;
-	ServerInstance::RequestHandler handler_;
+	ServerRequestHandler handler_;
 	std::chrono::milliseconds timeout_;
 };
 
@@ -98,6 +96,13 @@ void ServerInstance::start()
 	asio::post(strand_, [this]() {
 		if (stopped_)
 		{
+			return;
+		}
+
+		// Don't start if request handler is empty
+		if (!requestHandler_)
+		{
+			logDebug("Server not started: request handler is empty");
 			return;
 		}
 
@@ -182,7 +187,7 @@ void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
 
 ServerInstance::Session::Session(boost::asio::any_io_executor executor,
                                  tcp::socket&& socket,
-                                 ServerInstance::RequestHandler handler,
+                                 ServerRequestHandler handler,
                                  std::chrono::milliseconds timeout)
     : strand_(asio::make_strand(executor)),
       socket_(std::move(socket)),

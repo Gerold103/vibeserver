@@ -24,6 +24,10 @@ VibeServer is a lightweight, asynchronous HTTP client and server library for C++
 - Leave blank line between system and project includes.
 - Implementation details use `static` variables and functions in cpp files and anon namespaces for types like classes and structs.
 - Use tabs for indentation. Not spaces. For more details about the intendation and formatting refer to the .clang-format file in the root folder of the project.
+- For class and struct naming use 'ThisTypeOfNaming'.
+- For members use 'thisTypeOfNaming_' (ends with underscore, no exceptions for any types, even for trivial structs).
+- For functions, methods, variables use 'thisTypeOfNaming'.
+- For namespaces use 'thistypeofnaming'.
 
 ## General Requirements
 - Be very picky to your own code, polish it extensively, optimize everything as hard as possible, but still keep it minimalistic and linear.
