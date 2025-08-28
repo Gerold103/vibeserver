@@ -43,11 +43,14 @@ int main() {
     // Create I/O context
     boost::asio::io_context ioc;
     
-    // Create server
-    auto server = vibeserver::Server::create(ioc.get_executor(), "0.0.0.0", 8080);
+    // Configure server parameters
+    vibeserver::ServerParams params;
+    params.host = "0.0.0.0";
+    params.port = 8080;
+    params.activityTimeout = std::chrono::seconds(60);
     
     // Set request handler
-    server->setRequestHandler([](const vibeserver::Request& req, vibeserver::Response& res) {
+    params.requestHandler = [](const vibeserver::Request& req, vibeserver::Response& res) {
         if (req.target() == "/") {
             res.setStatusCode(vibeserver::StatusCode::OK);
             res.setBody("Hello, World!");
@@ -55,10 +58,13 @@ int main() {
             res.setStatusCode(vibeserver::StatusCode::NotFound);
             res.setBody("404 Not Found");
         }
-    });
+    };
+    
+    // Create server
+    vibeserver::Server server(ioc.get_executor(), std::move(params));
     
     // Start the server
-    server->start();
+    server.start();
     
     // Run the I/O context
     ioc.run();

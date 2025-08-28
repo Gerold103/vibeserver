@@ -17,8 +17,13 @@ TEST(ServerTest, CreateAndDestroy)
 	// Create I/O context
 	boost::asio::io_context ioc;
 
-	// Set up server on localhost with a random port
-	Server server(ioc.get_executor(), "127.0.0.1", 0);
+	// Set up server params
+	ServerParams params;
+	params.host = "127.0.0.1";
+	params.port = 0;  // random port
+
+	// Create server with params
+	Server server(ioc.get_executor(), std::move(params));
 
 	// Start server
 	server.start();
@@ -47,10 +52,14 @@ TEST(ServerTest, SetTimeouts)
 	// Create I/O context
 	boost::asio::io_context ioc;
 
-	// Set up server on localhost with a random port
-	Server server(ioc.get_executor(), "127.0.0.1", 0);
+	// Set up server params
+	ServerParams params;
+	params.host = "127.0.0.1";
+	params.port = 0;  // random port
+	params.activityTimeout = std::chrono::milliseconds(500);
 
-	server.setActivityTimeout(std::chrono::milliseconds(500));
+	// Create server with params
+	Server server(ioc.get_executor(), std::move(params));
 	SUCCEED();
 }
 
@@ -65,24 +74,29 @@ TEST(ServerTest, ServerClientCommunication)
 	try
 	{
 
-		Server server(ioc.get_executor(), "127.0.0.1", 0);
+		// Set up server params
+		ServerParams params;
+		params.host = "127.0.0.1";
+		params.port = 0;  // random port
 
 		// Set up a simple echo handler
 		std::string receivedBody;
 		HttpMethod receivedMethod = HttpMethod::GET;
 		std::string receivedTarget;
 
-		server.setRequestHandler([&](const Request& req, Response& res) {
+		params.requestHandler = [&](const Request& req, Response& res) {
 			receivedMethod = req.method();
 			receivedTarget = req.target();
 			receivedBody = req.body();
 
 			res.setStatusCode(StatusCode::OK);
 			res.setBody("Echo: " + std::string(req.body()));
-		});
+		};
+
+		// Create server with params
+		Server server(ioc.get_executor(), std::move(params));
 
 		// Start the server
-
 		server.start();
 
 		// Make sure there's work for the IO context to prevent it from exiting immediately
@@ -198,11 +212,13 @@ TEST(ServerTest, ServerCustomResponse)
 	// Create I/O context
 	boost::asio::io_context ioc;
 
-	// Create a server instance with port 0 for auto-selection
-	Server server(ioc.get_executor(), "127.0.0.1", 0);
+	// Set up server params
+	ServerParams params;
+	params.host = "127.0.0.1";
+	params.port = 0;  // random port
 
 	// Set up a handler that returns different status codes based on path
-	server.setRequestHandler([](const Request& req, Response& res) {
+	params.requestHandler = [](const Request& req, Response& res) {
 		if (req.target() == "/success")
 		{
 			res.setStatusCode(StatusCode::OK);
@@ -223,7 +239,10 @@ TEST(ServerTest, ServerCustomResponse)
 			res.setStatusCode(StatusCode::BadRequest);
 			res.setBody("Bad request");
 		}
-	});
+	};
+
+	// Create server with params
+	Server server(ioc.get_executor(), std::move(params));
 
 	// Start the server
 	server.start();
