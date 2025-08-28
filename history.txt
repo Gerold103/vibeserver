@@ -75,4 +75,7 @@ Eventually it worked after some guidance and testing and debugging.
 
 The next step was to introduce a stress test with multiple threads. It worked and produced about 16k RPS with 100 clients and one server.
 
+Then I added a timeout test for the client. I had to debug it a bit, but the bot helped to add and then remove all the debug prints.
+
+Then I polished the client test a bit.
 

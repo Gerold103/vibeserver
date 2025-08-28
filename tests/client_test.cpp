@@ -12,65 +12,8 @@ namespace
 
 using namespace vibe;
 
-class ClientTest : public ::testing::Test
-{
- protected:
-	void SetUp() override
-	{
-		// Create client
-		client_ = std::make_unique<Client>(ioc_.get_executor(), "example.com", "80");
-	}
-
-	void TearDown() override
-	{
-		// Nothing to do here - client will be destroyed automatically
-	}
-
- protected:
-	boost::asio::io_context ioc_;
-	std::unique_ptr<vibe::Client> client_;
-};
-
-// Basic client creation test
-TEST_F(ClientTest, CreateAndDestroy)
-{
-	// Client is already created in SetUp
-	// It will be destroyed in TearDown
-	SUCCEED();
-}
-
-// Test with request timeout
-TEST_F(ClientTest, RequestWithTimeout)
-{
-	// Create a sample request
-	Request request(HttpMethod::GET, "/test");
-
-	// We can now use the timeout parameter with each request
-	std::chrono::milliseconds timeout = std::chrono::milliseconds(2000);
-
-	// This test doesn't actually send the request, it just verifies compilation
-	SUCCEED();
-}
-
-// Test request creation
-TEST_F(ClientTest, CreateRequest)
-{
-	// Create a sample request
-	Request request(HttpMethod::GET, "/api/resource");
-	request.addHeader("User-Agent", "ClientTest");
-	request.addHeader("Accept", "application/json");
-	request.setBody("Test body");
-
-	// Check request properties
-	EXPECT_EQ(HttpMethod::GET, request.method());
-	EXPECT_EQ("/api/resource", request.target());
-	EXPECT_EQ("ClientTest", request.getHeader("User-Agent"));
-	EXPECT_EQ("application/json", request.getHeader("Accept"));
-	EXPECT_EQ("Test body", request.body());
-}
-
 // Test client timeout functionality
-TEST(ClientTimeoutTest, RequestTimeout)
+TEST(ClientTest, RequestTimeout)
 {
 	// Create I/O context
 	boost::asio::io_context ioc;
@@ -103,8 +46,11 @@ TEST(ClientTimeoutTest, RequestTimeout)
 	// Create work to keep the io_context running
 	auto work = boost::asio::make_work_guard(ioc);
 
-	// Run I/O context in a separate thread
-	std::thread runner([&ioc]() { ioc.run(); });
+	// Run I/O context in two separate threads
+	// One thread will get blocked by the server handler,
+	// the second thread will handle client operations including the timeout
+	std::thread runner1([&ioc]() { ioc.run(); });
+	std::thread runner2([&ioc]() { ioc.run(); });
 
 	// Get the actual port that was assigned
 	uint16_t serverPort = server.port();
@@ -151,9 +97,14 @@ TEST(ClientTimeoutTest, RequestTimeout)
 	server.stop();
 	ioc.stop();
 
-	if (runner.joinable())
+	// Join both IO threads
+	if (runner1.joinable())
 	{
-		runner.join();
+		runner1.join();
+	}
+	if (runner2.joinable())
+	{
+		runner2.join();
 	}
 }
 

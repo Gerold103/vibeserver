@@ -90,4 +90,20 @@ TEST(RequestTest, StringToMethod)
 	EXPECT_THROW(stringToMethod("INVALID"), std::invalid_argument);
 }
 
+TEST(RequestTest, CreateRequest)
+{
+	// Create a sample request
+	Request request(HttpMethod::GET, "/api/resource");
+	request.addHeader("User-Agent", "ClientTest");
+	request.addHeader("Accept", "application/json");
+	request.setBody("Test body");
+
+	// Check request properties
+	EXPECT_EQ(HttpMethod::GET, request.method());
+	EXPECT_EQ("/api/resource", request.target());
+	EXPECT_EQ("ClientTest", request.getHeader("User-Agent"));
+	EXPECT_EQ("application/json", request.getHeader("Accept"));
+	EXPECT_EQ("Test body", request.body());
+}
+
 }  // namespace
