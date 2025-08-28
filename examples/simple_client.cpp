@@ -1,8 +1,8 @@
+#include "vibeserver/vibeserver.hpp"
+
 #include <iostream>
 #include <string>
 #include <boost/asio/io_context.hpp>
-
-#include "vibeserver/vibeserver.hpp"
 
 void print_usage(const char* program_name)
 {

@@ -1,6 +1,7 @@
+#include "vibeserver/request.hpp"
+
 #include <algorithm>
 #include <stdexcept>
-#include <vibeserver/request.hpp>
 
 namespace vibe
 {

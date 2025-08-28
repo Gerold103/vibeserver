@@ -1,6 +1,7 @@
+#include "vibeserver/client.hpp"
+
 #include <gtest/gtest.h>
 #include <boost/asio/io_context.hpp>
-#include <vibeserver/client.hpp>
 
 namespace
 {

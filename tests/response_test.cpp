@@ -1,5 +1,6 @@
+#include "vibeserver/response.hpp"
+
 #include <gtest/gtest.h>
-#include <vibeserver/response.hpp>
 
 namespace
 {

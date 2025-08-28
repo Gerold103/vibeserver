@@ -28,6 +28,8 @@ VibeServer is a lightweight, asynchronous HTTP client and server library for C++
 - For members use 'thisTypeOfNaming_' (ends with underscore, no exceptions for any types, even for trivial structs).
 - For functions, methods, variables use 'thisTypeOfNaming'.
 - For namespaces use 'thistypeofnaming'.
+- Always include the local headers first ("...") and system headers last (<...>).
+- For each cpp file always firstly include its header, in the first line. Then after an empty line all the other headers.
 
 ## General Requirements
 - Be very picky to your own code, polish it extensively, optimize everything as hard as possible, but still keep it minimalistic and linear.

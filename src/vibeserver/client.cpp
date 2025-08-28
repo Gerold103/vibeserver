@@ -1,3 +1,8 @@
+#include "vibeserver/client.hpp"
+
+#include "vibeserver/logging.hpp"
+#include "vibeserver/request_beast.hpp"
+
 #include <assert.h>
 #include <boost/asio/bind_executor.hpp>
 #include <boost/asio/connect.hpp>
@@ -8,10 +13,6 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/version.hpp>
-
-#include "vibeserver/client.hpp"
-#include "vibeserver/logging.hpp"
-#include "vibeserver/request_beast.hpp"
 
 namespace vibe
 {

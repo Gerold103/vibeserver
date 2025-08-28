@@ -1,6 +1,9 @@
 
 #pragma once
 
+#include "vibeserver/request.hpp"
+#include "vibeserver/response.hpp"
+
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -14,9 +17,6 @@ namespace asio
 class any_io_executor;
 }
 }  // namespace boost
-
-#include "vibeserver/request.hpp"
-#include "vibeserver/response.hpp"
 
 namespace vibe
 {

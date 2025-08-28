@@ -1,8 +1,8 @@
+#include "vibeserver/vibeserver.hpp"
+
 #include <iostream>
 #include <thread>
 #include <boost/asio/io_context.hpp>
-
-#include "vibeserver/vibeserver.hpp"
 
 int main()
 {

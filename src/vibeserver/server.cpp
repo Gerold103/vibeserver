@@ -1,13 +1,14 @@
+#include "vibeserver/server.hpp"
+
+#include "vibeserver/logging.hpp"
+#include "vibeserver/request_beast.hpp"
+
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/asio/strand.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/version.hpp>
-
-#include "vibeserver/logging.hpp"
-#include "vibeserver/request_beast.hpp"
-#include "vibeserver/server.hpp"
 
 namespace vibe
 {

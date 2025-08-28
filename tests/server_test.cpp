@@ -1,9 +1,10 @@
+#include "vibeserver/client.hpp"
+#include "vibeserver/server.hpp"
+
 #include <gtest/gtest.h>
 #include <atomic>
 #include <thread>
 #include <boost/asio/io_context.hpp>
-#include <vibeserver/client.hpp>
-#include <vibeserver/server.hpp>
 
 namespace
 {
