@@ -15,11 +15,12 @@ int main()
 		boost::asio::io_context ioc;
 		auto executor = ioc.get_executor();
 
-		// Create a server with port 0 (OS will assign an available port)
-		vibe::Server server(executor, "0.0.0.0", 0);
-
-		// Set request handler
-		server.setRequestHandler([](const vibe::Request& req, vibe::Response& res) {
+		// Configure server parameters
+		vibe::ServerParams params;
+		params.host = "0.0.0.0";
+		params.port = 0;  // OS will assign an available port
+		params.activityTimeout = std::chrono::seconds(30);
+		params.requestHandler = [](const vibe::Request& req, vibe::Response& res) {
 			// Print request info
 			std::cout << "Request: " << vibe::methodToString(req.method()) << " " << req.target() << std::endl;
 
@@ -44,7 +45,10 @@ int main()
 				res.addHeader("Content-Type", "text/plain");
 				res.setBody("404 Not Found");
 			}
-		});
+		};
+
+		// Create a server with the configured parameters
+		vibe::Server server(executor, std::move(params));
 
 		// Start the server
 		server.start();

@@ -23,6 +23,7 @@ VibeServer is a lightweight, asynchronous HTTP client and server library for C++
 - System/third-party headers use angle brackets (`#include <boost/asio.hpp>`).
 - Leave blank line between system and project includes.
 - Implementation details use `static` variables and functions in cpp files and anon namespaces for types like classes and structs.
+- Use tabs for indentation. Not spaces. For more details about the intendation and formatting refer to the .clang-format file in the root folder of the project.
 
 ## General Requirements
 - Be very picky to your own code, polish it extensively, optimize everything as hard as possible, but still keep it minimalistic and linear.
