@@ -79,3 +79,7 @@ Then I added a timeout test for the client. I had to debug it a bit, but the bot
 
 Then I polished the client test a bit.
 
+The next task is to write timeout tests for the server. It is a bit frustrating that the bot each time in a new chat is "trying to understand the implementations" from scratch. Even if you have an instructions prompt. Each task it is doing like it is a newly joined coder seeing the code first time.
+
+It is really frustrating that each message is like being sent to a new person. And that it often would undo the work done in the previous iterations.
+

@@ -91,6 +91,7 @@ void ServerInstance::start()
 	// Don't start if acceptor is already open
 	if (acceptor_.is_open())
 	{
+		logDebug("Server already started (acceptor is open)");
 		return;
 	}
 
@@ -149,8 +150,17 @@ void ServerInstance::stop()
 	asio::post(strand_, [self = shared_from_this()]() {
 		if (self->acceptor_.is_open())
 		{
-			self->acceptor_.close();
+			beast::error_code ec;
+			self->acceptor_.close(ec);
+			if (ec)
+			{
+				logDebug("Error closing acceptor: " + ec.message());
+			}
 			logInfo("Server stopped");
+		}
+		else
+		{
+			logDebug("Server already stopped (acceptor not open)");
 		}
 	});
 }
@@ -227,6 +237,7 @@ void ServerInstance::Session::doRead()
 	}
 
 	resetTimer();
+
 	http::async_read(
 	    socket_, buffer_, req_, [self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) {
 		    self->onRead(ec, bytes_transferred);
@@ -245,17 +256,8 @@ void ServerInstance::Session::onRead(beast::error_code ec, std::size_t bytes_tra
 
 	if (ec)
 	{
-		if (ec == http::error::end_of_stream)
-		{
-			logDebug("End of stream");
-		}
-		else
-		{
-			logDebug("Read failed: " + ec.message());
-		}
 		return doClose();
 	}
-
 	handleRequest();
 }
 
@@ -266,7 +268,6 @@ void ServerInstance::Session::handleRequest()
 	{
 		return;
 	}
-
 	Request request;
 	request.setMethod(toHttpMethod(req_.method()));
 	request.setTarget(std::string(req_.target()));
@@ -281,6 +282,7 @@ void ServerInstance::Session::handleRequest()
 	handler_(request, response);
 
 	res_ = http::response<http::string_body>{static_cast<http::status>(response.statusCode()), req_.version()};
+
 	res_.set(http::field::server, BOOST_BEAST_VERSION_STRING);
 	for (const auto& header : response.headers())
 	{
@@ -289,6 +291,7 @@ void ServerInstance::Session::handleRequest()
 	res_.body() = response.body();
 
 	res_.keep_alive(req_.keep_alive());
+
 	if (!res_.has_content_length() && !response.body().empty())
 	{
 		res_.content_length(response.body().size());
@@ -322,7 +325,6 @@ void ServerInstance::Session::onWrite(beast::error_code ec, std::size_t bytes_tr
 
 	if (ec)
 	{
-		logDebug("Write failed: " + ec.message());
 		return doClose();
 	}
 	if (!res_.keep_alive())
