@@ -1,7 +1,8 @@
 #include <iostream>
 #include <string>
 #include <boost/asio/io_context.hpp>
-#include <vibeserver/vibeserver.hpp>
+
+#include "vibeserver/vibeserver.hpp"
 
 void print_usage(const char* program_name)
 {
@@ -12,7 +13,7 @@ void print_usage(const char* program_name)
 int main(int argc, char* argv[])
 {
 	// Set up logging
-	vibe::logging::Logger::setLogLevel(vibe::logging::LogLevel::Debug);
+	vibe::setLogLevel(vibe::LogLevel::Debug);
 
 	// Default connection parameters
 	std::string host = "localhost";

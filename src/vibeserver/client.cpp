@@ -8,9 +8,10 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/version.hpp>
-#include <vibeserver/client.hpp>
-#include <vibeserver/logging.hpp>
-#include <vibeserver/request_beast.hpp>
+
+#include "vibeserver/client.hpp"
+#include "vibeserver/logging.hpp"
+#include "vibeserver/request_beast.hpp"
 
 namespace vibe
 {
@@ -153,7 +154,7 @@ void ClientInstance::Connection::onResolve(beast::error_code ec, tcp::resolver::
 
 	if (ec)
 	{
-		logging::Logger::debug("Resolve failed: " + ec.message());
+		logDebug("Resolve failed: " + ec.message());
 		callback_({}, ec);
 		return;
 	}
@@ -176,7 +177,7 @@ void ClientInstance::Connection::onConnect(beast::error_code ec, tcp::endpoint e
 
 	if (ec)
 	{
-		logging::Logger::debug("Connect failed: " + ec.message());
+		logDebug("Connect failed: " + ec.message());
 		callback_({}, ec);
 		return;
 	}
@@ -199,7 +200,7 @@ void ClientInstance::Connection::onWrite(beast::error_code ec, std::size_t bytes
 
 	if (ec)
 	{
-		logging::Logger::debug("Write failed: " + ec.message());
+		logDebug("Write failed: " + ec.message());
 		callback_({}, ec);
 		return;
 	}
@@ -225,7 +226,7 @@ void ClientInstance::Connection::onRead(beast::error_code ec, std::size_t bytes_
 
 	if (ec)
 	{
-		logging::Logger::debug("Read failed: " + ec.message());
+		logDebug("Read failed: " + ec.message());
 		callback_({}, ec);
 		return;
 	}
@@ -250,7 +251,7 @@ void ClientInstance::Connection::onTimeout()
 		return;
 	}
 
-	logging::Logger::debug("Connection timeout");
+	logDebug("Connection timeout");
 	doCancel();
 
 	// Create an operation_aborted error to return to the callback

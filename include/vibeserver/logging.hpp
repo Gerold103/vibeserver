@@ -5,8 +5,6 @@
 
 namespace vibe
 {
-namespace logging
-{
 
 enum class LogLevel
 {
@@ -15,18 +13,10 @@ enum class LogLevel
 	Off
 };
 
-class Logger
-{
- public:
-	static void setLogLevel(LogLevel level);
-	static LogLevel getLogLevel();
+void setLogLevel(LogLevel level);
+LogLevel getLogLevel();
 
-	static void debug(const std::string& message);
-	static void info(const std::string& message);
+void logDebug(const std::string& message);
+void logInfo(const std::string& message);
 
- private:
-	static LogLevel logLevel_;
-};
-
-}  // namespace logging
 }  // namespace vibe

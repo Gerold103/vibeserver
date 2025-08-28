@@ -1,12 +1,13 @@
 #include <iostream>
 #include <thread>
 #include <boost/asio/io_context.hpp>
-#include <vibeserver/vibeserver.hpp>
+
+#include "vibeserver/vibeserver.hpp"
 
 int main()
 {
 	// Set up logging
-	vibe::logging::Logger::setLogLevel(vibe::logging::LogLevel::Debug);
+	vibe::setLogLevel(vibe::LogLevel::Debug);
 
 	try
 	{

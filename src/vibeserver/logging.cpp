@@ -1,23 +1,22 @@
-#include <vibeserver/logging.hpp>
+#include "vibeserver/logging.hpp"
 
 namespace vibe
 {
-namespace logging
-{
 
-LogLevel Logger::logLevel_ = LogLevel::Info;
+// Private implementation detail, not exposed in the header
+static LogLevel logLevel_ = LogLevel::Info;
 
-void Logger::setLogLevel(LogLevel level)
+void setLogLevel(LogLevel level)
 {
 	logLevel_ = level;
 }
 
-LogLevel Logger::getLogLevel()
+LogLevel getLogLevel()
 {
 	return logLevel_;
 }
 
-void Logger::debug(const std::string& message)
+void logDebug(const std::string& message)
 {
 	if (logLevel_ <= LogLevel::Debug)
 	{
@@ -25,7 +24,7 @@ void Logger::debug(const std::string& message)
 	}
 }
 
-void Logger::info(const std::string& message)
+void logInfo(const std::string& message)
 {
 	if (logLevel_ <= LogLevel::Info)
 	{
@@ -33,5 +32,4 @@ void Logger::info(const std::string& message)
 	}
 }
 
-}  // namespace logging
 }  // namespace vibe

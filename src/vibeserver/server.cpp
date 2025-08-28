@@ -1,16 +1,11 @@
-// ...existing includes...
-#include <boost/asio/strand.hpp>
-#include <boost/beast/core.hpp>
-#include <vibeserver/logging.hpp>
-#include <vibeserver/server.hpp>
-
 #include <boost/asio/strand.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/version.hpp>
-#include <vibeserver/logging.hpp>
-#include <vibeserver/request_beast.hpp>
-#include <vibeserver/server.hpp>
+
+#include "vibeserver/logging.hpp"
+#include "vibeserver/request_beast.hpp"
+#include "vibeserver/server.hpp"
 
 namespace vibe
 {
@@ -89,19 +84,19 @@ void ServerInstance::start()
 	acceptor_.open(endpoint.protocol(), ec);
 	if (ec)
 	{
-		logging::Logger::debug("Failed to open acceptor: " + ec.message());
+		logDebug("Failed to open acceptor: " + ec.message());
 		return;
 	}
 	acceptor_.set_option(asio::socket_base::reuse_address(true), ec);
 	if (ec)
 	{
-		logging::Logger::debug("Failed to set reuse_address option: " + ec.message());
+		logDebug("Failed to set reuse_address option: " + ec.message());
 		return;
 	}
 	acceptor_.bind(endpoint, ec);
 	if (ec)
 	{
-		logging::Logger::debug("Failed to bind acceptor: " + ec.message());
+		logDebug("Failed to bind acceptor: " + ec.message());
 		return;
 	}
 
@@ -113,17 +108,17 @@ void ServerInstance::start()
 	acceptor_.listen(asio::socket_base::max_listen_connections, ec);
 	if (ec)
 	{
-		logging::Logger::debug("Failed to listen: " + ec.message());
+		logDebug("Failed to listen: " + ec.message());
 		return;
 	}
 	doAccept();
-	logging::Logger::info("Server started on " + address_ + ":" + std::to_string(port_));
+	logInfo("Server started on " + address_ + ":" + std::to_string(port_));
 }
 
 void ServerInstance::stop()
 {
 	acceptor_.close();
-	logging::Logger::info("Server stopped");
+	logInfo("Server stopped");
 }
 
 void ServerInstance::setRequestHandler(RequestHandler handler)
@@ -151,7 +146,7 @@ void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
 {
 	if (ec)
 	{
-		logging::Logger::debug("Accept failed: " + ec.message());
+		logDebug("Accept failed: " + ec.message());
 	}
 	else
 	{
@@ -196,7 +191,7 @@ void ServerInstance::Session::onRead(beast::error_code ec, std::size_t bytes_tra
 	}
 	if (ec)
 	{
-		logging::Logger::debug("Read failed: " + ec.message());
+		logDebug("Read failed: " + ec.message());
 		return;
 	}
 	handleRequest();
@@ -248,7 +243,7 @@ void ServerInstance::Session::onWrite(std::shared_ptr<http::response<http::strin
 	boost::ignore_unused(bytes_transferred);
 	if (ec)
 	{
-		logging::Logger::debug("Write failed: " + ec.message());
+		logDebug("Write failed: " + ec.message());
 		return;
 	}
 	if (!res->keep_alive())
