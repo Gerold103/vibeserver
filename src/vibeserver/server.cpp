@@ -82,7 +82,8 @@ ServerInstance::ServerInstance(boost::asio::any_io_executor executor, ServerPara
 
 ServerInstance::~ServerInstance()
 {
-	stop();
+	// No need to call stop() here, as it would try to use shared_from_this()
+	// when there are no more shared pointers to this object
 }
 
 void ServerInstance::start()
