@@ -44,7 +44,7 @@ class Server
 	unsigned short port() const;
 
  private:
-	std::unique_ptr<ServerInstance> instance_;
+	std::shared_ptr<ServerInstance> instance_;
 };
 
 }  // namespace vibe

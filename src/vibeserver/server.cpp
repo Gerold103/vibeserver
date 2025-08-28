@@ -19,7 +19,7 @@ namespace asio = boost::asio;
 namespace ip = asio::ip;
 using tcp = ip::tcp;
 
-class ServerInstance
+class ServerInstance : public std::enable_shared_from_this<ServerInstance>
 {
  public:
 	ServerInstance(boost::asio::any_io_executor executor, ServerParams params);
@@ -93,35 +93,35 @@ ServerInstance::~ServerInstance()
 
 void ServerInstance::start()
 {
-	asio::post(strand_, [this]() {
+	asio::post(strand_, [self = shared_from_this()]() {
 		// Don't start if acceptor is already open
-		if (acceptor_.is_open())
+		if (self->acceptor_.is_open())
 		{
 			return;
 		}
 
 		// Don't start if request handler is empty
-		if (!requestHandler_)
+		if (!self->requestHandler_)
 		{
 			logDebug("Server not started: request handler is empty");
 			return;
 		}
 
 		beast::error_code ec;
-		tcp::endpoint endpoint(ip::make_address(address_), port_);
-		acceptor_.open(endpoint.protocol(), ec);
+		tcp::endpoint endpoint(ip::make_address(self->address_), self->port_);
+		self->acceptor_.open(endpoint.protocol(), ec);
 		if (ec)
 		{
 			logDebug("Failed to open acceptor: " + ec.message());
 			return;
 		}
-		acceptor_.set_option(asio::socket_base::reuse_address(true), ec);
+		self->acceptor_.set_option(asio::socket_base::reuse_address(true), ec);
 		if (ec)
 		{
 			logDebug("Failed to set reuse_address option: " + ec.message());
 			return;
 		}
-		acceptor_.bind(endpoint, ec);
+		self->acceptor_.bind(endpoint, ec);
 		if (ec)
 		{
 			logDebug("Failed to bind acceptor: " + ec.message());
@@ -129,27 +129,27 @@ void ServerInstance::start()
 		}
 
 		// If we bound to port 0, update with the actual port assigned by the OS
-		if (port_ == 0)
+		if (self->port_ == 0)
 		{
-			port_ = acceptor_.local_endpoint().port();
+			self->port_ = self->acceptor_.local_endpoint().port();
 		}
-		acceptor_.listen(asio::socket_base::max_listen_connections, ec);
+		self->acceptor_.listen(asio::socket_base::max_listen_connections, ec);
 		if (ec)
 		{
 			logDebug("Failed to listen: " + ec.message());
 			return;
 		}
-		doAccept();
-		logInfo("Server started on " + address_ + ":" + std::to_string(port_));
+		self->doAccept();
+		logInfo("Server started on " + self->address_ + ":" + std::to_string(self->port_));
 	});
 }
 
 void ServerInstance::stop()
 {
-	asio::post(strand_, [this]() {
-		if (acceptor_.is_open())
+	asio::post(strand_, [self = shared_from_this()]() {
+		if (self->acceptor_.is_open())
 		{
-			acceptor_.close();
+			self->acceptor_.close();
 			logInfo("Server stopped");
 		}
 	});
@@ -162,8 +162,9 @@ unsigned short ServerInstance::port() const
 
 void ServerInstance::doAccept()
 {
-	acceptor_.async_accept(executor_,
-	                       [this](beast::error_code ec, tcp::socket socket) { onAccept(ec, std::move(socket)); });
+	acceptor_.async_accept(executor_, [self = shared_from_this()](beast::error_code ec, tcp::socket socket) {
+		self->onAccept(ec, std::move(socket));
+	});
 }
 
 void ServerInstance::onAccept(beast::error_code ec, tcp::socket socket)
@@ -358,7 +359,7 @@ void ServerInstance::Session::doClose()
 // --- Server forwarding ---
 
 Server::Server(boost::asio::any_io_executor executor, ServerParams params)
-    : instance_(std::make_unique<ServerInstance>(std::move(executor), std::move(params)))
+    : instance_(std::make_shared<ServerInstance>(std::move(executor), std::move(params)))
 {
 }
 
