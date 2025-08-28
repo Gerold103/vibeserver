@@ -307,4 +307,156 @@ TEST(ServerTest, ServerCustomResponse)
 	}
 }
 
+// Stress test for multithreading
+TEST(ServerTest, MultithreadingStressTest)
+{
+	// Create I/O context
+	boost::asio::io_context ioc;
+
+	// Set up server params
+	ServerParams params;
+	params.host = "127.0.0.1";
+	params.port = 0;  // random port
+	params.requestHandler = [](const Request& /*req*/, Response& res) {
+		// Simple response with "test" body and 200 status code
+		res.setStatusCode(StatusCode::OK);
+		res.setBody("test");
+	};
+
+	// Create server with params
+	Server server(ioc.get_executor(), std::move(params));
+
+	// Start server
+	server.start();
+
+	// Get the assigned port
+	const auto serverPort = server.port();
+
+	// Constants for the test
+	const size_t NUM_CLIENTS = 100;
+	const size_t REQUESTS_PER_CLIENT = 1000;
+	const size_t TOTAL_REQUESTS = NUM_CLIENTS * REQUESTS_PER_CLIENT;
+	const size_t IO_THREADS = 5;
+
+	// Track progress
+	std::atomic<size_t> completedRequests{0};
+	std::atomic<bool> testFailed{false};
+
+	// Create clients
+	std::vector<std::unique_ptr<Client>> clients;
+	clients.reserve(NUM_CLIENTS);
+
+	for (size_t i = 0; i < NUM_CLIENTS; ++i)
+	{
+		clients.push_back(std::make_unique<Client>(ioc.get_executor(), "127.0.0.1", std::to_string(serverPort)));
+	}
+
+	// Create a request to be reused
+	Request request;
+	request.setTarget("/");
+	request.setMethod(HttpMethod::GET);
+
+	// Forward declare the request sending function
+	std::function<void(size_t, size_t)> sendClientRequests;
+
+	// Function to send requests recursively for each client
+	sendClientRequests = [&](size_t clientIdx, size_t requestsRemaining) {
+		if (requestsRemaining == 0 || testFailed)
+		{
+			return;
+		}
+
+		clients[clientIdx]->sendRequest(
+		    request, [&, clientIdx, requestsRemaining](const Response& response, const std::error_code& ec) {
+			    if (ec)
+			    {
+				    std::cerr << "Error in client " << clientIdx << ": " << ec.message() << std::endl;
+				    testFailed = true;
+				    return;
+			    }
+
+			    // Verify response
+			    if (response.statusCode() != StatusCode::OK || response.body() != "test")
+			    {
+				    std::cerr << "Invalid response from server for client " << clientIdx
+				              << ". Status: " << static_cast<int>(response.statusCode())
+				              << ", Body: " << response.body() << std::endl;
+				    testFailed = true;
+				    return;
+			    }
+
+			    // Increment counter
+			    completedRequests++;
+
+			    // Send next request
+			    sendClientRequests(clientIdx, requestsRemaining - 1);
+		    });
+	};
+
+	// Start all the IO threads
+	std::vector<std::thread> ioThreads;
+	for (size_t i = 0; i < IO_THREADS; ++i)
+	{  // All threads for IO, main thread will monitor progress
+		ioThreads.push_back(std::thread([&ioc]() { ioc.run(); }));
+	}
+
+	// Record the start time for RPS calculation
+	auto startTime = std::chrono::steady_clock::now();
+
+	// Start the requests for each client
+	for (size_t i = 0; i < NUM_CLIENTS; ++i)
+	{
+		sendClientRequests(i, REQUESTS_PER_CLIENT);
+	}
+
+	// Monitor progress in the main thread
+	auto lastReportTime = std::chrono::steady_clock::now();
+
+	// Wait for all requests to complete or failure
+	while (completedRequests < TOTAL_REQUESTS && !testFailed)
+	{
+		auto now = std::chrono::steady_clock::now();
+		if (now - lastReportTime >= std::chrono::seconds(1))
+		{
+			float progress = static_cast<float>(completedRequests) / TOTAL_REQUESTS * 100.0f;
+			std::cout << "Progress: " << completedRequests << "/" << TOTAL_REQUESTS << " (" << progress << "%)"
+			          << std::endl;
+			lastReportTime = now;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	}
+
+	// Stop the io_context to allow threads to exit
+	ioc.stop();
+
+	// Wait for all IO threads to finish
+	for (auto& thread : ioThreads)
+	{
+		if (thread.joinable())
+		{
+			thread.join();
+		}
+	}
+
+	// Calculate total time taken and RPS
+	auto endTime = std::chrono::steady_clock::now();
+	double elapsedSeconds = std::chrono::duration<double>(endTime - startTime).count();
+
+	// Final progress report
+	float finalProgress = static_cast<float>(completedRequests) / TOTAL_REQUESTS * 100.0f;
+	double rps = completedRequests / elapsedSeconds;
+
+	std::cout << "Final progress: " << completedRequests << "/" << TOTAL_REQUESTS << " (" << finalProgress << "%)"
+	          << std::endl;
+	std::cout << "Total time: " << elapsedSeconds << " seconds" << std::endl;
+	std::cout << "Requests per second (RPS): " << rps << std::endl;
+
+	// Clean up
+	server.stop();
+
+	// Make sure all requests were successful
+	EXPECT_FALSE(testFailed);
+	EXPECT_EQ(completedRequests, TOTAL_REQUESTS);
+}
+
 }  // namespace

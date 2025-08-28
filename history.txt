@@ -68,3 +68,11 @@ The next step was to ask it to rework the logging. I started with removing the l
 	extern LogLevel logLevel_;
 
 as a global variable in the header.
+
+Then I was asking to rework the server. It had to be switched to strands and shared-ptrs, for thread-safety and for the server instance to stay valid if Server gets destroyed.
+
+Eventually it worked after some guidance and testing and debugging.
+
+The next step was to introduce a stress test with multiple threads. It worked and produced about 16k RPS with 100 clients and one server.
+
+
