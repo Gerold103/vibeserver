@@ -88,55 +88,60 @@ ServerInstance::~ServerInstance()
 
 void ServerInstance::start()
 {
-	asio::post(strand_, [self = shared_from_this()]() {
-		// Don't start if acceptor is already open
-		if (self->acceptor_.is_open())
-		{
-			return;
-		}
+	// Don't start if acceptor is already open
+	if (acceptor_.is_open())
+	{
+		return;
+	}
 
-		// Don't start if request handler is empty
-		if (!self->requestHandler_)
-		{
-			logDebug("Server not started: request handler is empty");
-			return;
-		}
+	// Don't start if request handler is empty
+	if (!requestHandler_)
+	{
+		logDebug("Server not started: request handler is empty");
+		return;
+	}
 
-		beast::error_code ec;
-		tcp::endpoint endpoint(ip::make_address(self->address_), self->port_);
-		self->acceptor_.open(endpoint.protocol(), ec);
-		if (ec)
-		{
-			logDebug("Failed to open acceptor: " + ec.message());
-			return;
-		}
-		self->acceptor_.set_option(asio::socket_base::reuse_address(true), ec);
-		if (ec)
-		{
-			logDebug("Failed to set reuse_address option: " + ec.message());
-			return;
-		}
-		self->acceptor_.bind(endpoint, ec);
-		if (ec)
-		{
-			logDebug("Failed to bind acceptor: " + ec.message());
-			return;
-		}
+	beast::error_code ec;
+	tcp::endpoint endpoint(ip::make_address(address_), port_);
 
-		// If we bound to port 0, update with the actual port assigned by the OS
-		if (self->port_ == 0)
-		{
-			self->port_ = self->acceptor_.local_endpoint().port();
-		}
-		self->acceptor_.listen(asio::socket_base::max_listen_connections, ec);
-		if (ec)
-		{
-			logDebug("Failed to listen: " + ec.message());
-			return;
-		}
-		self->doAccept();
-		logInfo("Server started on " + self->address_ + ":" + std::to_string(self->port_));
-	});
+	acceptor_.open(endpoint.protocol(), ec);
+	if (ec)
+	{
+		logDebug("Failed to open acceptor: " + ec.message());
+		return;
+	}
+
+	acceptor_.set_option(asio::socket_base::reuse_address(true), ec);
+	if (ec)
+	{
+		logDebug("Failed to set reuse_address option: " + ec.message());
+		return;
+	}
+
+	acceptor_.bind(endpoint, ec);
+	if (ec)
+	{
+		logDebug("Failed to bind acceptor: " + ec.message());
+		return;
+	}
+
+	// If we bound to port 0, update with the actual port assigned by the OS
+	if (port_ == 0)
+	{
+		port_ = acceptor_.local_endpoint().port();
+	}
+
+	acceptor_.listen(asio::socket_base::max_listen_connections, ec);
+	if (ec)
+	{
+		logDebug("Failed to listen: " + ec.message());
+		return;
+	}
+
+	// Post the accept operation to the strand
+	asio::post(strand_, [self = shared_from_this()]() { self->doAccept(); });
+
+	logInfo("Server started on " + address_ + ":" + std::to_string(port_));
 }
 
 void ServerInstance::stop()
