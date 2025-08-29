@@ -70,7 +70,7 @@ TEST(ServerTest, SetTimeouts)
 }
 
 // Test server and client communication
-TEST(ServerTest, ServerClientCommunication)
+TEST(ServerTest, ClientCommunication)
 {
 
 	// Create a separate IO context for this test
@@ -213,7 +213,7 @@ TEST(ServerTest, ServerClientCommunication)
 }
 
 // Test server with a custom status code response
-TEST(ServerTest, ServerCustomResponse)
+TEST(ServerTest, CustomResponse)
 {
 	// Create I/O context
 	boost::asio::io_context ioc;
@@ -467,7 +467,7 @@ TEST(ServerTest, MultithreadingStressTest)
 
 // Test server disconnect with low timeout - the server should close
 // an idle connection after the timeout period
-TEST(ServerTest, ServerDisconnectTimeout)
+TEST(ServerTest, DisconnectTimeout)
 {
 	// Create I/O context for the server
 	boost::asio::io_context ioc;
@@ -540,7 +540,7 @@ TEST(ServerTest, ServerDisconnectTimeout)
 
 // Test server timeout behavior with a client that reads response very slowly
 // This test verifies the server will close the connection if the client reads too slowly
-TEST(ServerTest, ServerTimeoutWithDelayedHandler)
+TEST(ServerTest, TimeoutWithDelayedHandler)
 {
 	// Create context for the server
 	boost::asio::io_context server_ioc;  // Setup server with a short timeout

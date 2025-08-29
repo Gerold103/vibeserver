@@ -126,24 +126,27 @@ ClientInstance::Connection::Connection(const asio::any_io_executor& executor,
 
 void ClientInstance::Connection::start()
 {
-	// The connection cannot be cancelled at this point, since it's called right after construction
-	assert(!cancelled_ && "Connection should not be cancelled when start() is called");
+	// Execute everything within the strand to ensure proper sequencing
+	asio::dispatch(strand_, [self = shared_from_this()]() {
+		// The connection cannot be cancelled at this point, since it's called right after construction
+		assert(!self->cancelled_ && "Connection should not be cancelled when start() is called");
 
-	// Start the timer
-	timer_.async_wait([self = shared_from_this()](const beast::error_code& ec) {
-		// If there's any error (like timer was cancelled), the request has likely
-		// completed already and there's no need to handle the timeout
-		if (!ec)
-		{
-			self->onTimeout();
-		}
+		// Start the timer
+		self->timer_.async_wait([self](const beast::error_code& ec) {
+			// If there's any error (like timer was cancelled), the request has likely
+			// completed already and there's no need to handle the timeout
+			if (!ec)
+			{
+				self->onTimeout();
+			}
+		});
+
+		// Start the async resolve through the strand
+		self->resolver_.async_resolve(
+		    self->host_, self->port_, [self](const beast::error_code& ec, tcp::resolver::results_type results) {
+			    self->onResolve(ec, results);
+		    });
 	});
-
-	// Start the async resolve through the strand
-	resolver_.async_resolve(
-	    host_, port_, [self = shared_from_this()](const beast::error_code& ec, tcp::resolver::results_type results) {
-		    self->onResolve(ec, results);
-	    });
 }
 
 void ClientInstance::Connection::onResolve(beast::error_code ec, tcp::resolver::results_type results)

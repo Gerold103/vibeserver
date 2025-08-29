@@ -34,7 +34,7 @@ bool Response::hasHeader(std::string_view name) const
 	return headers_.find(std::string(name)) != headers_.end();
 }
 
-std::string Response::getHeader(std::string_view name) const
+std::string_view Response::getHeader(std::string_view name) const
 {
 	auto it = headers_.find(std::string(name));
 	if (it != headers_.end())

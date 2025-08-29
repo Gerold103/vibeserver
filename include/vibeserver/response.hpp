@@ -62,7 +62,7 @@ class Response
 	const HeadersMap& headers() const;
 	void addHeader(std::string_view name, std::string_view value);
 	bool hasHeader(std::string_view name) const;
-	std::string getHeader(std::string_view name) const;
+	std::string_view getHeader(std::string_view name) const;
 
 	std::string_view body() const;
 	void setBody(std::string_view body);
